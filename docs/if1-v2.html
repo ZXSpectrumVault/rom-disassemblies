@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZX Interface 1 ROM, edition 2</title>
+<style>
+/* Colours come from the Spectrum's eight inks, softened enough to read for an hour. */
+:root {
+  color-scheme: light;
+  --paper: #ffffff; --chrome: #dfe1e4; --chrome-2: #eceef0; --ink: #16181b; --dim: #5b6168; --line: #c3c7cc;
+  --hit: #fff3b8; --row: #f3f5f7; --sel: #d6e2ff;
+  --blue: #1a3fcf; --red: #c4161c; --magenta: #a0169f; --green: #0b7a2f; --cyan: #04747f; --yellow: #7d5c00;
+  --m-grey: #8d939a; --m-blue: #2347e0; --m-cyan: #12a3b4; --m-green: #17a045; --m-yellow: #e0b000; --m-magenta: #c22bc0; --m-red: #d9363a;
+  --map-bg: #c9cdd2; --bug-bg: #fbe4e4;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --head: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif;
+  --code: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #000000; --chrome: #24272b; --chrome-2: #17191c; --ink: #d7d9dc; --dim: #979da5; --line: #3a3f45;
+  --hit: #4a3f00; --row: #121417; --sel: #17306e;
+  --blue: #8fa9ff; --red: #ff7b7b; --magenta: #f08cf0; --green: #6fd68c; --cyan: #5fd3df; --yellow: #e6c65a;
+  --m-grey: #8a9097; --m-blue: #4f6fff; --m-cyan: #1fb9ca; --m-green: #22b552; --m-yellow: #e8bd1a; --m-magenta: #d84fd6; --m-red: #ee4b4f;
+  --map-bg: #33373c; --bug-bg: #3a1113;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.5 var(--ui); color: var(--ink); background: var(--chrome); display: grid; overflow: hidden;
+  grid: "top top top" auto "side main info" minmax(0, 1fr) / 312px minmax(0, 1fr) 340px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+a { color: var(--blue); }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* top bar */
+#top { grid-area: top; display: flex; align-items: center; gap: 16px; padding: 8px 14px; }
+#top h1 { font: 600 19px/1.2 var(--head); white-space: nowrap; }
+#where { flex: 1; min-width: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#where b { color: var(--ink); font: 600 13px var(--code); }
+#tools { display: flex; gap: 6px; }
+#roms { display: flex; align-items: center; gap: 2px; color: var(--dim); }
+#roms:empty { display: none; }
+#roms span { margin-right: 5px; }
+#roms a { min-width: 28px; padding: 3px 8px; text-align: center; text-decoration: none; color: var(--ink); font: 600 14px/1.4 var(--head); border-bottom: 3px solid transparent; }
+#roms a:hover { background: var(--chrome-2); }
+#roms a[aria-current] { border-bottom-color: var(--ink); }
+.btn { border: 1px solid var(--line); background: var(--chrome-2); padding: 4px 10px; border-radius: 3px; white-space: nowrap; }
+.btn:hover { border-color: var(--dim); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#menu { display: none; }
+
+/* sidebar */
+#side { grid-area: side; display: flex; flex-direction: column; min-height: 0; padding: 0 0 0 14px; }
+#map { display: block; width: 288px; height: 144px; background: var(--map-bg); cursor: crosshair; }
+#mapnote { height: 21px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+#q { width: 288px; margin: 8px 0; padding: 7px 10px; border: 1px solid var(--dim); border-radius: 3px; background: var(--paper); }
+#tabs { display: flex; gap: 2px; width: 288px; }
+#tabs button { flex: auto; border: 0; background: none; padding: 5px 4px; color: var(--dim); border-bottom: 3px solid transparent; }
+#tabs button:hover { color: var(--ink); }
+#tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+#list { flex: 1; overflow: auto; min-height: 0; padding: 6px 8px 20px 0; border-top: 1px solid var(--line); }
+#list h3 { font: 600 14px/1.3 var(--head); padding: 12px 6px 4px 0; display: flex; gap: 8px; align-items: baseline; }
+#list h3 i { flex: none; width: 10px; height: 10px; background: var(--c); }
+.item { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 0 6px; width: 100%; text-align: left; text-decoration: none; color: inherit; border: 0; background: none; padding: 3px 6px; }
+.item:hover { background: var(--chrome-2); }
+.item.on { background: var(--sel); }
+.item code { font: 12px/1.6 var(--code); color: var(--dim); }
+.item .n { font: 12px/1.6 var(--code); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .t { grid-column: 2; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+.item .n + .t { margin-bottom: 2px; }
+.item.bug { grid-template-columns: 62px minmax(0, 1fr); }
+.item.bug .t { color: var(--ink); font-size: 13px; }
+.sev { font-size: 12px; line-height: 1.5; }
+.sev.high { color: var(--red); font-weight: 600; } .sev.medium { color: var(--yellow); } .sev.low { color: var(--dim); }
+.empty { padding: 14px 6px; color: var(--dim); }
+
+/* listing */
+#main { grid-area: main; background: var(--paper); overflow: auto; min-height: 0; position: relative; padding: 0 0 60vh; font: 13px/20px var(--code); overflow-anchor: none; }
+.blk { content-visibility: auto; padding: 0 20px; }
+.sec { font: 600 25px/1.2 var(--head); padding: 40px 0 4px 0; display: flex; gap: 12px; align-items: baseline; }
+.sec i { width: 16px; height: 16px; background: var(--c); flex: none; }
+.prose { font: 14px/1.5 var(--ui); max-width: 74ch; }
+.secdesc { color: var(--dim); }
+.hd { padding: 26px 0 6px; }
+.hd h3 { font: 600 17px/1.3 var(--head); }
+.hd .nm { font: 600 13px/20px var(--code); color: var(--ink); text-decoration: none; }
+.hd .nm:hover { text-decoration: underline; }
+.hd .cnt { font: 12.5px var(--ui); color: var(--dim); background: none; border: 0; padding: 0; margin-left: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.hd p { margin-top: 4px; }
+.io { display: grid; grid-template-columns: 52px minmax(0, 1fr); margin-top: 6px; font: 13.5px/1.5 var(--ui); max-width: 78ch; }
+.io dt { color: var(--dim); }
+.row { display: grid; grid-template-columns: 48px var(--bytes, 92px) minmax(230px, 270px) minmax(0, 1fr); min-height: 20px; margin: 0 -20px; padding: 0 20px; }
+.row:hover { background: var(--row); }
+.row > a.ad { color: var(--dim); text-decoration: none; }
+.row > a.ad:hover { text-decoration: underline; }
+.row .by { color: var(--dim); opacity: .75; white-space: pre; }
+.row .op { white-space: pre-wrap; overflow-wrap: anywhere; }
+.row.data { grid-template-columns: 48px minmax(0, 1fr); }
+.row.data .by { display: none; }
+.row.data .op:has(.glyph) { line-height: 26px; }
+.row.data.dc { grid-template-columns: 48px minmax(230px, calc(270px + var(--bytes, 92px))) minmax(0, 1fr); }
+.glyph { display: inline-block; vertical-align: top; width: 24px; height: 24px; margin: 1px 12px 1px 0; fill: var(--ink); background: var(--chrome-2); }
+.row .cm { font: 13px/20px var(--ui); color: var(--dim); padding-left: 12px; }
+.lab { margin-left: calc(48px + var(--bytes, 92px)); font-weight: 600; padding-top: 6px; }
+.nobytes { --bytes: 0px; } .nobytes .by { visibility: hidden; width: 0; overflow: hidden; }
+.nocomments .cm { display: none; }
+.row.here { background: var(--hit); }
+.row.bugged { background: var(--bug-bg); }
+.row.bugged.here { background: var(--hit); }
+.flag { display: block; width: fit-content; margin: 8px 0 2px; padding: 3px 9px; border: 1px solid var(--red); background: var(--bug-bg); color: var(--red); font: 13px/1.4 var(--ui); text-align: left; text-decoration: none; }
+.flag:hover { text-decoration: underline; }
+.r { text-decoration: none; color: var(--blue); } .r:hover { text-decoration: underline; }
+.r.ram { color: var(--magenta); } .r.port { color: var(--red); } .r.field { color: var(--cyan); } .r.data { color: var(--green); }
+.str { color: var(--green); } .ext, .r.ext { color: var(--yellow); } .calc { color: var(--magenta); }
+.row .cm.auto { font-style: italic; }
+
+/* details */
+#info { grid-area: info; overflow: auto; overflow-anchor: none; min-height: 0; padding: 4px 16px 40px; }
+#info h2 { font: 600 20px/1.25 var(--head); margin-top: 8px; overflow-wrap: anywhere; }
+#info h2.mono { font: 600 16px/1.4 var(--code); }
+#info h3 { font: 600 14px/1.3 var(--head); margin: 18px 0 4px; }
+#info p { margin-top: 8px; }
+#info ul { list-style: none; }
+#info li { padding: 2px 0; line-height: 1.4; }
+#info li a { font: 12.5px var(--code); }
+#info li span { color: var(--dim); }
+#info li.src, #info li.src a { font: 13px/1.4 var(--ui); }
+#info .sub { color: var(--dim); margin-top: 2px; }
+#info table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 13px; }
+#info td { vertical-align: top; padding: 4px 8px 4px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+#info td:first-child, #info td.c { font: 12.5px/1.45 var(--code); white-space: nowrap; }
+#info tr.on td { background: var(--hit); }
+#info pre { font: 12.5px/1.6 var(--code); background: var(--chrome-2); border: 1px solid var(--line); padding: 8px 10px; margin: 6px 0 0; white-space: pre-wrap; }
+kbd { font: 12px var(--code); border: 1px solid var(--line); background: var(--chrome-2); padding: 1px 5px; border-radius: 3px; }
+#close { display: none; float: right; }
+
+#tip { position: fixed; z-index: 9; max-width: 420px; background: var(--ink); color: var(--paper); padding: 7px 11px; font: 13px/1.45 var(--ui); pointer-events: none; display: none; }
+#tip b { font: 600 12.5px var(--code); } #tip pre { font: 12px/1.5 var(--code); margin: 5px 0 0; opacity: .85; white-space: pre-wrap; }
+#drop { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: color-mix(in srgb, var(--paper) 88%, transparent); font: 600 24px var(--head); }
+body.dragging #drop { display: grid; }
+#msg { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 16px; z-index: 21; max-width: 90vw; display: none; }
+
+@media (max-width: 1240px) {
+  body { grid: "top top" auto "side main" minmax(0, 1fr) / 312px minmax(0, 1fr); }
+  body.info { grid: "top top" auto "side main" minmax(0, 1fr) "side info" 40% / 312px minmax(0, 1fr); }
+  #info { display: none; padding: 8px 20px 24px; }
+  body.info #info { display: block; } #close { display: block; }
+}
+@media (max-width: 860px) {
+  body { grid: "top" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
+  body.info { grid: "top" auto "main" minmax(0, 1fr) "info" 45% / minmax(0, 1fr); }
+  #menu { display: block; } #where, #roms span { display: none; } #roms a { min-width: 0; padding: 3px 7px; } #top { justify-content: space-between; gap: 8px; } #top h1 { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #side { position: fixed; left: 0; top: 48px; bottom: 0; width: 312px; background: var(--chrome); z-index: 6; display: none; }
+  body.side #side { display: flex; }
+  .blk { padding: 0 12px; } .row { margin: 0 -12px; padding: 0 12px; grid-template-columns: 44px minmax(0, 1fr); --bytes: 0px; }
+  .row.data.dc { grid-template-columns: 44px minmax(0, 1fr); } .row .by { display: none; } .row .cm { grid-column: 2; padding: 0 0 4px 14px; } .lab { margin-left: 44px; }
+  #tools .opt { display: none; }
+}
+@media print { #top, #side, #info { display: none; } body { display: block; overflow: visible; height: auto; } #main { overflow: visible; } .blk { content-visibility: visible; } }
+</style>
+</head>
+<body>
+<header id="top">
+  <button class="btn" id="menu" aria-controls="side">Contents</button>
+  <h1 id="title"></h1>
+  <nav id="roms" aria-label="ROMs in this set"></nav>
+  <div id="where" aria-live="off"></div>
+  <div id="tools">
+    <button class="btn opt" id="tbytes" aria-pressed="true">Bytes</button>
+    <button class="btn opt" id="tcomm" aria-pressed="true">Comments</button>
+    <button class="btn" id="theme">Dark</button>
+    <button class="btn" id="about">About</button>
+  </div>
+</header>
+<nav id="side" aria-label="Contents">
+  <canvas id="map" width="576" height="288" role="img" aria-label="Map of the ROM. The lists below offer the same navigation by keyboard."></canvas>
+  <div id="mapnote"></div>
+  <input id="q" type="search" placeholder="Find a name, address or comment  ( / )" aria-label="Find a name, address or comment" autocomplete="off" spellcheck="false">
+  <div id="tabs" role="tablist"></div>
+  <div id="list" role="tabpanel" aria-label="Contents list"></div>
+</nav>
+<main id="main" tabindex="-1" aria-label="Disassembly"></main>
+<aside id="info" aria-label="Details"></aside>
+<div id="tip" role="tooltip"></div>
+<div id="drop">Drop an annotation file (.json) to load it</div>
+<div id="msg" role="status"></div>
+
+<script id="meta" type="application/json">{"format":"rom-annotations/1","rom":{"file":"if1-v2.rom","meta":"if1-v2.json","title":"ZX Interface 1 ROM, edition 2","subtitle":"Microdrives, network and RS232","size":8192,"sha256":"ad392df2bd366a3412f186240a40dd6fd2750c96a1779ffae77cf10aa1faf7ee","md5":"31b704ae925305e74f50699271fddd9a","desc":["The 8K ROM of the ZX Interface 1 from 1983, which gives a 48K Spectrum its Microdrives, local network and RS232. The hardware pages it in over the start of the main ROM whenever the processor fetches from 0008h or 1708h, and out again after 0700h, so it is often called the shadow ROM.","It adds no tokens. When the main ROM reports an error in a statement, this ROM takes the statement and tries it again as one of its own commands. Files, network links and printers are channels, with their records and buffers in front of the BASIC program, so memory moves each time one is opened or closed.","This is the second edition. Compared with the first, it corrects FORMAT and the \"t\" channel, adds hook codes 33h and 34h, and moves most routines. Once the extra system variables exist, PRINT PEEK 23729 shows 80 here and 0 on the first edition.","Label names mostly follow the books by Ian Logan and Gianluca Carri, by way of Geoff Wearmouth's listing. The notes are our own.","The Interface 1 ROM is believed to still be copyright Sinclair Research."]},"literalBelow":"0100","rstLinks":true,"indexRegs":[{"reg":"IY","start":"0000","end":"1FFF","struct":"SYS"},{"reg":"IX","start":"0DAF","end":"10A4","struct":"N"},{"reg":"IX","start":"08B3","end":"0A98","struct":"M"},{"reg":"IX","start":"10A5","end":"1F17","struct":"M"},{"reg":"IX","start":"1F18","end":"1F3E","struct":"N"},{"reg":"IX","start":"1F3F","end":"1FFF","struct":"M"}],"sections":[{"addr":"0000","title":"Restarts and paging","desc":"How this ROM is entered and left. RST 10h calls the main ROM from here, and RST 20h and RST 28h report errors.","colour":"grey"},{"addr":"00E9","title":"Finding the command","desc":"What happens after an error in the main ROM: find the statement again, clear the parameters and see if it is one of ours.","colour":"blue"},{"addr":"01F7","title":"Extra system variables","desc":"58 bytes at 5CB6h, inserted the first time the interface is used.","colour":"grey"},{"addr":"0260","title":"Messages","desc":"Reports of this ROM have their own text and no code letter.","colour":"grey"},{"addr":"0486","title":"Commands: syntax","desc":"CAT, FORMAT, OPEN #, ERASE, MOVE, CLS # and CLEAR #. Each checks its own line, and at run time jumps to the code that does the work.","colour":"blue"},{"addr":"059F","title":"Reading parameters","desc":"Device letters, numbers, names and streams, and the checks on each.","colour":"blue"},{"addr":"0700","title":"SAVE, LOAD, VERIFY and MERGE","desc":"The part that all three devices share: the header, the checks, and where the data goes.","colour":"cyan"},{"addr":"0ACD","title":"RS232","desc":"The \"t\" and \"b\" channels. Every bit is timed by counting, with interrupts off.","colour":"green"},{"addr":"0DA9","title":"Network","desc":"Blocks of up to 255 bytes between 64 stations on one wire. Each is acknowledged, unless it is sent to everyone.","colour":"yellow"},{"addr":"10A5","title":"Microdrive channels","desc":"Making and removing the 595-byte channel records, and reading and writing files through them.","colour":"red"},{"addr":"13A9","title":"Sectors, maps and sums","desc":"Small routines that the Microdrive code shares.","colour":"red"},{"addr":"1444","title":"Moving things in memory","desc":"Corrections to streams and maps when channel records go.","colour":"magenta"},{"addr":"14B1","title":"Tables and leftovers","desc":"The start of a Microdrive channel, the preamble, and hex printing left from testing.","colour":"grey"},{"addr":"1532","title":"Microdrive hardware","desc":"Motors, and reading and writing blocks. Ports E7h (data) and EFh (control and status).","colour":"red"},{"addr":"1708","title":"CLOSE #, MOVE and tidying up","desc":"CLOSE is entered from the main ROM, at the other address that pages this ROM in.","colour":"magenta"},{"addr":"18CB","title":"Microdrive files","desc":"SAVE and LOAD of whole files.","colour":"red"},{"addr":"1A82","title":"Correcting addresses","desc":"Names and data may move while a command is using them.","colour":"magenta"},{"addr":"1AAB","title":"Microdrive commands","desc":"OPEN #, FORMAT, CAT and ERASE.","colour":"red"},{"addr":"1E71","title":"Hook codes","desc":"26 routines for machine code: RST 08h, then a byte from 1Bh to 34h.","colour":"cyan"}],"regions":[{"start":"0017","end":"0017","type":"fill"},{"start":"001D","end":"001F","type":"fill"},{"start":"0025","end":"0027","type":"fill"},{"start":"002E","end":"002F","type":"fill"},{"start":"0033","end":"0037","type":"fill"},{"start":"0061","end":"0065","type":"fill"},{"start":"0242","end":"0242","type":"bytes","name":"SV_DEFS","title":"First values of the extra system variables","desc":["FLAGS3, VECTOR, the RAM code for RST 10h, BAUD, NTSTAT, IOBORD and SER_FL. The rest start as 0."]},{"start":"0243","end":"0244","type":"words"},{"start":"024F","end":"0250","type":"words","literal":true},{"start":"0251","end":"0254","type":"bytes"},{"start":"02BF","end":"02CF","type":"text","name":"MESSAGES","title":"The messages","desc":["Each starts with its number, which is the error code plus 1."]},{"start":"02D0","end":"02E1","type":"text"},{"start":"02E2","end":"02F7","type":"text"},{"start":"02F8","end":"0311","type":"text"},{"start":"0312","end":"031E","type":"text"},{"start":"031F","end":"0333","type":"text"},{"start":"0334","end":"034A","type":"text"},{"start":"034B","end":"0357","type":"text"},{"start":"0358","end":"036E","type":"text"},{"start":"036F","end":"0383","type":"text"},{"start":"0384","end":"0395","type":"text"},{"start":"0396","end":"03A3","type":"text"},{"start":"03A4","end":"03B7","type":"text"},{"start":"03B8","end":"03D0","type":"text"},{"start":"03D1","end":"03E7","type":"text"},{"start":"03E8","end":"03FF","type":"text"},{"start":"0400","end":"040F","type":"text"},{"start":"0410","end":"0426","type":"text"},{"start":"0427","end":"0435","type":"text"},{"start":"0436","end":"0445","type":"text"},{"start":"0446","end":"0450","type":"text"},{"start":"0451","end":"045C","type":"text"},{"start":"045D","end":"0474","type":"text"},{"start":"0475","end":"0484","type":"text"},{"start":"0485","end":"0485","type":"bytes"},{"start":"06DF","end":"06FF","type":"fill"},{"start":"0ACA","end":"0ACC","type":"text","name":"NAME_RUN","title":"File name used by RUN"},{"start":"0AF3","end":"0B16","type":"words","name":"RS_CONSTS","title":"RS232 speeds","literal":true,"width":2,"desc":["The speed, then the constant for BAUD: 3500000 / (26 x speed) - 2."]},{"start":"0B6B","end":"0B6E","type":"words","name":"TCHAN_DAT","title":"Record of a \"t\" channel"},{"start":"0B6F","end":"0B6F","type":"text"},{"start":"0B70","end":"0B73","type":"words"},{"start":"0B74","end":"0B75","type":"words","literal":true},{"start":"0FA3","end":"0FA6","type":"words","name":"NCHAN_DAT","title":"Start of a network channel"},{"start":"0FA7","end":"0FA7","type":"text"},{"start":"0FA8","end":"0FAB","type":"words"},{"start":"0FAC","end":"0FAD","type":"words","literal":true},{"start":"14B1","end":"14B4","type":"words","name":"MCH_DAT","title":"Start of a Microdrive channel"},{"start":"14B5","end":"14B5","type":"bytes"},{"start":"14B6","end":"14B9","type":"words"},{"start":"14BA","end":"14BB","type":"words","literal":true},{"start":"14BC","end":"14BE","type":"bytes"},{"start":"14BF","end":"14C8","type":"text"},{"start":"14C9","end":"14C9","type":"bytes"},{"start":"14CA","end":"14D5","type":"bytes","name":"PREAMBLE","title":"Preamble","width":12,"desc":["Written before every block. The hardware needs the ten zeros and two FFh bytes to find where the data starts."]},{"start":"16DA","end":"16FA","type":"text","name":"COPYRIGHT","title":"Copyright message","desc":["Nothing prints it."]},{"start":"16FB","end":"1707","type":"fill"},{"start":"1E99","end":"1ECC","type":"words","name":"HOOK_TAB","title":"Hook code routines"},{"start":"1FFF","end":"1FFF","type":"fill"}],"routines":{"1082":{"name":"OUTPAK","title":"Send bytes to the network","in":["HL = address, E = how many"]},"1207":{"name":"MCHAN_IN","title":"Read a byte from a file","out":["Carry set, A = the byte. Both flags clear at the end of the file"]},"1252":{"name":"GET_RECD","title":"Find a record of the file","in":["IX = channel, CHREC = record number"],"out":["The record is in the buffer"]},"1258":{"name":"GET_R_2","title":"With the motor already running"},"1280":{"name":"G_HD_RC","title":"Read a header and the start of its record","out":["Carry set if it is damaged or belongs to another file. Zero set if it is free"]},"1349":{"name":"CHK_FULL","title":"Is the cartridge full?","out":["Z if it is"]},"1403":{"name":"CHK_NAME","title":"Compare a name with CHNAME","desc":["Spaces fill up the shorter one."],"in":["HL = the name, BC = its length"],"out":["Z if they match"]},"1426":{"name":"CHKS_HD_R","title":"Sum of a header or record descriptor","in":["HL = its start"],"out":["Z if it was right. The new sum is stored after it"]},"1444":{"name":"REST_STRM","title":"Correct the streams after removing a channel","desc":["Streams that used it are set to 0, closed. Streams to channels after it move down. This also closes streams 0 to 3, if they had been sent to a file."],"in":["HL = displacement of the channel removed, BC = its length"]},"1476":{"name":"REST_MAP","title":"Correct the map addresses after removing a map","in":["HL = address of the map removed"]},"1532":{"name":"SEL_DRIVE","title":"Start or stop a drive","desc":["Waits for the motor, then checks that a formatted cartridge is there. Interrupts stay off while a motor runs."],"in":["A = drive 1 to 8, or 0 to stop them all"]},"1565":{"name":"SW_MOTOR","title":"Set the motors","desc":["The drives are a chain, and each passes the signal on to the next. Eight pulses of the clock put every drive in its state, the last one first."],"in":["A = drive, or 0"]},"1652":{"name":"DELAY_BC","title":"Wait 26 T-states for each of BC","in":["BC = how many"]},"1708":{"name":"CLOSE_CH","title":"CLOSE # from the main ROM","desc":["1708h is the other address that pages this ROM in. It is inside the main ROM's CLOSE_STR, so this code is reached for streams that CLOSE # cannot deal with itself."],"in":["A = stream times 2, from the main ROM"]},"1718":{"name":"CLOSE","title":"Close a stream","in":["A = stream. FLAGS3 bit 1 set to throw away what is in the buffer"]},"1859":{"name":"OP_STRM","title":"Open one side of a MOVE","out":["N_STR1 = its channel record"]},"1971":{"name":"F_M_HEAD","title":"Find a file for LOAD, VERIFY or MERGE","out":["HD_00 to HD_11 = its header"]},"0000":{"name":"MAIN_ROM","title":"Go back to the main ROM","desc":["RST 0 from this ROM. It drops its own return address, so the main ROM carries on at whatever address the caller pushed before it."],"in":["The address to continue at in the main ROM is under the return address"]},"0008":{"name":"ST_SHADOW","title":"Where the main ROM's errors arrive","desc":["The hardware pages this ROM in when the processor fetches from 0008h. That is the main ROM's RST 08h, so every error report and every hook code comes here first.","The first instruction is the same as the main ROM's, because the switch happens while it is being fetched."]},"0010":{"name":"CALBAS","title":"Call a routine in the main ROM","desc":["The address follows the RST as a word. A few bytes of code in RAM, at SBRT, do the call, with this ROM paged out. When the routine returns, RST 08h is reached with a return address of zero, which START_2 recognises.","All registers go in and come back as they would with a plain CALL."],"in":["Everything the routine needs, and its address in the word after the RST"],"out":["Everything the routine returns"]},"0018":{"name":"CHKSYNTAX","title":"Is this only a syntax check?","out":["Z while a line is being checked, NZ when it is being run"]},"0020":{"name":"SH_ERR","title":"Report an error of this ROM","desc":["The error code follows as a byte. Unlike the main ROM's reports, these print their own messages and have no code letter.","During a syntax check there is no message: the main ROM just puts its error marker in the line."]},"0028":{"name":"ROMERR","title":"Report an error of the main ROM","desc":["ERR_NR already holds the code. The temporary channels are cleared away first."],"in":["ERR_NR = the main ROM's report code, less 1"]},"0030":{"name":"NEWVARS","title":"Make sure the extra system variables exist"},"0038":{"name":"INT_SERV","title":"Interrupts, while this ROM is paged in","desc":["Interrupts are ignored here, so the clock and the keyboard stop."]},"003A":{"name":"TEST_SP","title":"Report an error while a program runs"},"0040":{"name":"RMERR_2","title":"Tidy up, then report a main ROM error","desc":["One case is special. If BREAK is pressed while a program saved with LINE is being loaded, the machine is reset, so nobody can stop such a program before it starts."]},"0066":{"name":"NMINT_SRV","title":"Non-maskable interrupt: does nothing"},"0068":{"name":"ST_ERROR","title":"Hand an error to the main ROM"},"0077":{"name":"CHECK_SP","title":"Give errors to the user's own routine","desc":["If FLAGS3 bit 2 is set, both kinds of error go straight to the address that ERR_SP points at, with no message and no tidying."],"out":["Returns only if bit 2 is clear"]},"0081":{"name":"CALBAS_2","title":"Second half of RST 10h"},"009A":{"name":"START_2","title":"Who paged this ROM in?","desc":["There are three ways in: a routine called with RST 10h has come back, a channel of the main ROM wants input or output, or there is an error or hook code."]},"00A5":{"name":"START_3","title":"Is it one of our channels?","desc":["Channel records of the Interface 1 have 0008h as their input and output addresses. The main ROM's CALL_JUMP does a JP (HL), so the address on the stack is then 15FEh, just after the CALL in CALL_SUB."],"in":["DE = address of the output or input word in the channel record, plus 1"]},"00BC":{"name":"START_4","title":"An error or a hook code"},"00E9":{"name":"TEST_CODE","title":"Sort hook codes from errors","in":["A = the code after RST 08h"]},"00FB":{"name":"COPYCHADD","title":"It may be one of the new commands","desc":["The main ROM has given up on a statement. The rest of the routine goes back to the start of that statement and tries it against the commands of this ROM."]},"011B":{"name":"RUNTIME","title":"Find the statement again","out":["B = statements to skip, C = quote marks seen (only bit 0 counts)"]},"0182":{"name":"RCLM_NUM","title":"Remove hidden numbers from a typed line","desc":["The main ROM's check has already put the five-byte forms of the numbers it understood into the line. They must go, because the line will be checked again from the start."]},"01AA":{"name":"CL_WORK","title":"Choose the command","desc":["RES_VARS has filled the parameters with FFh, so later code can tell what was not given."]},"01EC":{"name":"ERR_V","title":"Not one of ours either","desc":["This is the hook for adding commands of your own. VECTOR normally holds the address of ERR_6. A program can put its own routine there, and it runs with this ROM paged in."]},"01F0":{"name":"ERR_6","title":"Give the original error after all"},"01F7":{"name":"CRT_VARS","title":"Create the extra system variables","desc":["The first use of the Interface 1 inserts 58 bytes at 5CB6h, just before the channel records. Channels, program and everything after them move up.","MAKE_ROOM is called through the stack, not with RST 10h, because the RAM code that RST 10h needs does not exist yet."],"out":["FLAGS3 bit 1 is clear if they already existed"]},"0224":{"name":"DEFAULT","title":"Fill in their first values"},"0255":{"name":"RES_VARS","title":"Mark every parameter as not given"},"0260":{"name":"REP_MSG","title":"Print a message of this ROM","desc":["The same steps as the main ROM's own report routine, with the text taken from here."]},"0486":{"name":"CAT_SYN","title":"The CAT command","desc":["CAT n, or CAT #stream,n."]},"04B4":{"name":"FRMT_SYN","title":"The FORMAT command","desc":["FORMAT \"m\";n;\"name\", FORMAT \"n\";station, or FORMAT \"t\" or \"b\";baud."]},"04ED":{"name":"OPEN_SYN","title":"The OPEN # command","desc":["OPEN #s;\"m\";n;\"name\", \"n\";station, \"t\" or \"b\"."]},"0531":{"name":"ERASE_SYN","title":"The ERASE command"},"053D":{"name":"MOVE_SYN","title":"The MOVE command","desc":["MOVE source TO destination, where each is a stream or a device."]},"0559":{"name":"CLSH_SYN","title":"The CLS # command","desc":["Clears the screen and puts the colours back to black on white."]},"057F":{"name":"CLRH_SYN","title":"The CLEAR # command","desc":["Closes every stream and throws away what was in the buffers."]},"059F":{"name":"EX_D_STR","title":"Swap the two sets of file details","desc":["Eight bytes: drive or station, stream, device letter, and the length and address of the name."]},"05B1":{"name":"SEPARATOR","title":"Is it a comma or semicolon?","out":["Z if so"]},"05B7":{"name":"ST_END","title":"Check for the end of the statement","desc":["During a syntax check this does not return. It goes back to the main ROM, because the rest of each command is only for run time."]},"05C1":{"name":"END1","title":"A command has finished"},"05E7":{"name":"EXPT_STR","title":"Read a string expression","out":["Z if checking syntax. Otherwise DE = its address, BC = its length"]},"05F2":{"name":"EXPT_SPEC","title":"Read a device letter and number","desc":["For example \"m\";1. The letter may be in either case. Only one letter is allowed."],"out":["L_STR1 = the letter as a capital, D_STR1 = the number if there was one"]},"05F5":{"name":"EXPT_SPEC2","title":"The same, with the first character already read"},"061E":{"name":"EXPT_NUM","title":"Read a number up to 65535","out":["D_STR1 = the number"]},"062F":{"name":"EXPT_NAME","title":"Read a name of 1 to 10 characters","out":["N_STR1 = its length, T_STR1 = its address"]},"064E":{"name":"EXPT_STRM","title":"Read a stream number, 0 to 15","out":["S_STR1 = the stream"]},"0665":{"name":"CHECK_M","title":"Device must be \"m\", with a drive from 1 to 8"},"066D":{"name":"CHECK_M_2","title":"Check the drive number"},"0685":{"name":"TEST_MNAM","title":"Device must be \"m\", with a drive and a name"},"068F":{"name":"TEST_STAT","title":"Check the station number"},"06A3":{"name":"EXPT_EXPR","title":"Read a device, number and name"},"06B0":{"name":"TEST_BAUD","title":"There must be a baud rate"},"06B9":{"name":"EXPT_EXP1","title":"Read a source or destination for MOVE"},"0700":{"name":"UNPAGE","title":"Page the main ROM in and return","desc":["The hardware pages this ROM out after the processor fetches from 0700h."],"in":["The address to go to in the main ROM is on the stack"]},"0701":{"name":"EXPT_PRMS","title":"Read what follows SAVE *, LOAD *, VERIFY * and MERGE *","desc":["The device and name, then nothing, LINE n, SCREEN$, CODE or DATA. The result is a nine-byte header like the one on a cassette."],"out":["HD_00 = type, HD_0B = length, HD_0D = start, HD_0F = array name or length without variables, HD_11 = line number"]},"073E":{"name":"LINE","title":"LINE after the name: a program that starts by itself"},"0753":{"name":"PROG_HDR","title":"Header for the program and variables"},"0771":{"name":"SCREENS","title":"Header for SCREEN$"},"0789":{"name":"CODE","title":"Header for CODE"},"07D2":{"name":"DATA","title":"Header for DATA: an array"},"082F":{"name":"SAVE_SYN","title":"The SAVE * command"},"0884":{"name":"SA_BYTE","title":"Send one byte","in":["HL = its address"]},"0898":{"name":"LOAD_SYN","title":"The LOAD * command"},"08A2":{"name":"VERIF_SYN","title":"The VERIFY * command"},"08AC":{"name":"MRG_SYN","title":"The MERGE * command"},"08B3":{"name":"LD_VF_MR","title":"Find the file and read its header"},"098C":{"name":"TST_MR_M","title":"Close the channel"},"0A60":{"name":"LV_ANY","title":"Read or compare a block","desc":["Used for the data of LOAD, VERIFY and MERGE on every device."],"in":["HL = address, DE = length"]},"0A99":{"name":"LOAD_RUN","title":"RUN straight after NEW: load \"run\"","desc":["Does LOAD *\"m\";1;\"run\"."]},"0ACD":{"name":"SET_BAUD","title":"FORMAT \"t\" or \"b\": set the speed","desc":["Takes the first standard speed that is not below the one asked for. Anything from 19200 up is 19200."],"out":["BAUD = the delay constant"]},"0B17":{"name":"OP_RS_CH","title":"Make an RS232 channel","desc":["Eleven bytes, inserted just before the program. \"t\" is the usual form. For \"b\" the letter and the two routines are changed."],"out":["DE = start of the channel record"]},"0B4E":{"name":"OP_RSCHAN","title":"OPEN # to \"t\" or \"b\""},"0B51":{"name":"OP_STREAM","title":"Attach a channel to the stream","in":["DE = start of the channel record, S_STR1 = stream"]},"0B76":{"name":"T_INPUT","title":"Input from \"t\""},"0B7C":{"name":"B_INPUT","title":"Input from \"b\""},"0B82":{"name":"TCHAN_IN","title":"Read a byte from \"t\""},"0B88":{"name":"BCHAN_IN","title":"Read a byte from RS232","desc":["Drops CTS as soon as a byte arrives. The other end may already have started the next one, so the routine goes on listening for a while and keeps a second byte in SER_FL for the next call.","Interrupts are off for all of it. All the timing is done by counting."],"out":["Carry set, A = the byte. Carry and zero clear if nothing came in time"]},"0C3A":{"name":"TCHAN_OUT","title":"Send a character to \"t\"","desc":["For printers: tokens are spelt out, codes above 7Eh become \"?\", and carriage return is followed by line feed. T_COLUMN and T_WIDTH keep count of the column. Edition 1 had none of that counting, so TAB and the comma did not work."],"in":["A = the character"]},"0C44":{"name":"NOT_TOKEN","title":"A single character"},"0C74":{"name":"TAB_SETZ","title":"New line"},"0CBB":{"name":"ALTER_OUT","title":"Send the next character somewhere else","in":["DE = the routine to use"]},"0CC8":{"name":"TAB_SERV","title":"First number after AT or TAB"},"0CD0":{"name":"TAB_SERV2","title":"Second number after AT or TAB, or the one after a colour code"},"0D07":{"name":"BCHAN_OUT","title":"Send a byte to RS232","desc":["One start bit, eight data bits and two stop bits, with no parity. Waits for DTR, and BREAK gets out of that."],"in":["A = the byte"]},"0D4D":{"name":"BORD_REST","title":"Put the border colour back","out":["AF is kept"]},"0D5A":{"name":"CALL_INP","title":"Run an input routine for the main ROM","desc":["The main ROM asks channels for input in two ways. INPUT # goes through the editor, and here the whole line is read at once. INKEY$ # takes one character and goes back.","They are told apart by what ERR_SP points at. For INPUT it is the editor's error address, 107Fh."],"in":["HL = the routine that reads one byte"]},"0D7E":{"name":"INPUT_BACK","title":"Back from reading a byte for INPUT"},"0D82":{"name":"OREPORT_8","title":"Report \"8 End of file\""},"0D9E":{"name":"INKEY_BACK","title":"Back from reading one byte"},"0DA9":{"name":"N_INPUT","title":"Input from the network"},"0DAF":{"name":"NCHAN_IN","title":"Read a byte from the network","out":["Carry set, A = the byte. Carry clear and zero set if nothing came. Both clear at the end of the file"]},"0E09":{"name":"NCHAN_OUT","title":"Send a byte to the network","desc":["Bytes are collected, and a block goes out when the 256th arrives. So the last block is never empty."],"in":["A = the byte"]},"0E30":{"name":"OUT_BLK_N","title":"Send part of a block and wait for the answer","in":["HL = address, E = length"],"out":["Z if it was acknowledged, or if it goes to everyone"]},"0E48":{"name":"S_PACK_1","title":"Send a block, then pause if it was a broadcast"},"0E4F":{"name":"SEND_PACK","title":"Send a block","desc":["A header of 8 bytes, then the data. Each has to be acknowledged, and the whole block is sent again until it is. Only BREAK gets out."],"in":["A = 1 for the last block, otherwise 0. IX = channel"],"out":["Z for a broadcast"]},"0EB5":{"name":"GET_NBLK","title":"Receive a block","in":["IX = channel, after a scout"],"out":["Z if a new block is in the buffer"]},"0F02":{"name":"GET_NBUFF","title":"Take the data"},"0F40":{"name":"OPEN_N_ST","title":"OPEN # to the network"},"0F46":{"name":"OP_TEMP_N","title":"Make a temporary network channel","desc":["Bit 7 of the letter marks a channel to be removed when the command ends."]},"0F52":{"name":"OP_PERM_N","title":"Make a network channel","desc":["276 bytes, inserted just before the program."],"out":["DE and CURCHL = start of the channel record"]},"0F9E":{"name":"OUTMEM","title":"Report \"4 Out of memory\""},"0FAE":{"name":"SEND_NEOF","title":"Send the last block"},"0FBC":{"name":"NET_STATE","title":"Wait until the network has been quiet","desc":["The time is partly random, so that two stations waiting for the same thing do not start together."]},"0FC7":{"name":"CHK_REST","title":"Is the network quiet?","in":["B = how many times to look"],"out":["Carry set if it is in use"]},"0FD3":{"name":"WT_SC_E","title":"Wait for a scout","desc":["A scout is the short signal that comes before each block."],"out":["Carry set when one has passed. Carry clear if there was none, unless the other station is 0"]},"100A":{"name":"E_READ_N","title":"Stop with \"L BREAK into program\""},"101E":{"name":"SEND_SC","title":"Send a scout","desc":["One start bit and our station number, with a check after every bit. If the wire is active when we are not driving it, another station has started too, and both begin again."]},"104F":{"name":"INPAK","title":"Receive bytes from the network","desc":["The WAIT line of the control port stops the processor until a start bit arrives, which is what makes the timing exact."],"in":["HL = where to put them, E = how many"],"out":["Z if they came"]},"107B":{"name":"SEND_RESP","title":"Acknowledge a block","desc":["One byte, 01h."]},"10A5":{"name":"SET_T_MCH","title":"Make a Microdrive channel","desc":["595 bytes, inserted just before the program. If another channel already uses the drive, both share one map of its sectors. If not, a 32-byte map is made too, in front of the channel records."],"in":["D_STR1 = drive, N_STR1 and T_STR1 = name"],"out":["IX = the record, HL = its displacement for the streams table"]},"119A":{"name":"OUTMEM2","title":"Report \"4 Out of memory\""},"119F":{"name":"DEL_M_BUF","title":"Remove a Microdrive channel","desc":["The map goes as well, unless another channel uses the drive."],"in":["IX = the record"]},"11FD":{"name":"M_INPUT","title":"Input from a Microdrive"},"12B3":{"name":"MCHAN_OUT","title":"Write a byte to a file","in":["A = the byte, DE = address inside the channel record"]},"12DA":{"name":"WR_RECD","title":"Write the record"},"12EE":{"name":"WRITE_PRC","title":"Write the buffer to a free sector"},"135A":{"name":"SEND_BLK","title":"Write to the next free sector","in":["IX = channel"]},"138E":{"name":"CLOSE_M2","title":"Close a Microdrive channel, IX set"},"13A3":{"name":"ERR_RS","title":"Report an error of the main ROM, code in a byte","desc":["Not used."]},"13A9":{"name":"GET_M_HD2","title":"Read the next sector header","out":["IX+HDFLAG onwards = the header"]},"13BF":{"name":"CHK_MAP_2","title":"Look up a record number in the map"},"13C4":{"name":"CHECK_MAP","title":"Look up a sector in the map","in":["HDNUMB = sector"],"out":["Z if it is free. HL = address of its byte, B = its bit"]},"13E3":{"name":"RES_B_MAP","title":"Mark a sector as free"},"13EB":{"name":"TEST_PMAP","title":"Look up a sector in the second map","desc":["ERASE keeps one in the data buffer."]},"13F7":{"name":"DEC_SECT","title":"Count down the sectors left to try","out":["Z when there are none"]},"142B":{"name":"CHKS_BUFF","title":"Sum of the 512 data bytes"},"142E":{"name":"CHKS_ALL","title":"Sum of BC bytes","desc":["Modulo 255."]},"14D6":{"name":"DISP_HEX","title":"Print a byte in hex","desc":["For testing. Nothing uses this or the four routines after it."]},"14DF":{"name":"DISP_NIB","title":"Print a digit"},"14ED":{"name":"DISP_HEX2","title":"Print a byte in hex and a space"},"14F8":{"name":"DISP_CH","title":"Print a character on the screen, keeping all registers"},"151D":{"name":"HEX_LINE","title":"Print ten bytes in hex"},"15A2":{"name":"DEL_S_1","title":"Wait about 1 ms"},"15AD":{"name":"OUT_M_HD","title":"Write a header"},"15B3":{"name":"OUT_M_BUF","title":"Write a record","desc":["Preamble, descriptor, data and sums: 540 bytes."]},"15B7":{"name":"OUT_M_BLK","title":"Write a block","in":["HL = address, DE = count for the loop"]},"15DE":{"name":"SIGN_ERR","title":"Nothing found: make the sum wrong","desc":["The caller then sees a damaged block."]},"15E2":{"name":"GET_M_HD","title":"Read a header","in":["HL = where to put it"]},"15EB":{"name":"GET_M_BUF","title":"Read a record"},"163E":{"name":"TEST_BRK","title":"Is BREAK pressed?","out":["Returns only if it is not"]},"165A":{"name":"READ_BLK","title":"Read a test block for FORMAT","desc":["FORMAT writes records full of FCh. This reads one back."],"out":["Z if every byte was right"]},"16AF":{"name":"WR_BLK","title":"Write a test block for FORMAT","desc":["Preamble and descriptor, then 614 bytes of FCh. That is longer than a normal record, so whatever was in the gap goes too."]},"17B7":{"name":"RCL_T_CH","title":"Remove temporary channels","desc":["Used after an error and at the end of MOVE. It starts again from the first channel after each removal. Then it stops the motors."]},"17F5":{"name":"MOVE","title":"Copy from one place to another","desc":["Copies until the end of the file. FLAGS3 bit 4 makes the end of the file come back as a flag, not an error."]},"18A8":{"name":"CL_CHAN","title":"Close one side of a MOVE"},"18CB":{"name":"SA_DRIVE","title":"SAVE * to a Microdrive"},"199A":{"name":"LV_MCH","title":"Read or compare the data of a file","desc":["Records are taken in whatever order they pass the head. The drive's map is moved to the stack for the time being, and its 256 bits are used to tick off records instead.","Only a good ending puts the map back."],"in":["HL = address. Record 0 is in the buffer"]},"1A04":{"name":"SA_MAP","title":"Move the map to the stack, leaving zeros"},"1A1E":{"name":"RE_MAP","title":"Bring the map back"},"1A39":{"name":"LD_VE_M","title":"Copy or compare a record"},"1A5D":{"name":"F_REC2","title":"With the motor already running"},"1A82":{"name":"REST_N_AD","title":"Correct addresses after making room","desc":["The name, and the data to load or save, may be in memory that has just moved."],"in":["HL = where the room was made, BC = how much"]},"1A9D":{"name":"TST_PLACE","title":"Correct one address","in":["DE = address, HL = where the room was made, BC = how much"]},"1AAB":{"name":"ERASE_RUN","title":"Run ERASE"},"1AB0":{"name":"MOVE_RUN","title":"Run MOVE"},"1AB5":{"name":"CAT_RUN","title":"Run CAT"},"1ABA":{"name":"FOR_RUN","title":"Run FORMAT"},"1ABF":{"name":"OP_RUN","title":"Run OPEN #"},"1AC4":{"name":"SAVE_RUN","title":"Run SAVE"},"1ACC":{"name":"OP_M_STRM","title":"OPEN # to a Microdrive file","desc":["An existing file is opened for reading, a new one for writing."]},"1B05":{"name":"OP_TEMP_M","title":"Make a channel and look for its file","desc":["Goes round the tape once. If the file is not there, the map now shows which sectors are free."],"out":["CHFLAG bit 0 clear if the file was found, with record 0 in the buffer"]},"1B5D":{"name":"FORMAT","title":"Format a cartridge","desc":["Writes numbered sectors all the way round, then reads them back. A sector that cannot be read stays marked as in use, and so does the one before it. The first time a sector number is met is from the end of the first pass, where the tape runs over what was written before."]},"1C35":{"name":"PREP_MARK","title":"Mark the sector before a bad one as bad","desc":["Edition 1 did not do this."]},"1C52":{"name":"CAT","title":"Show the catalogue","desc":["Collects up to 50 names in the data buffer, in order, and marks the free sectors in the map."]},"1D43":{"name":"FREESECT","title":"Count the free sectors","out":["E = how many"]},"1D5B":{"name":"PRNAME","title":"Print a name and a new line","in":["HL = the name"]},"1D71":{"name":"PRCHAR","title":"Print a character"},"1D79":{"name":"ERASE","title":"Erase a file","desc":["First finds every sector of the file and marks them in a second map, kept in the data buffer. Then writes empty records to them. There is no error if the file does not exist."]},"1E49":{"name":"IN_CHK","title":"Make an empty record"},"1E5E":{"name":"G_RDES","title":"Read a record descriptor","out":["Z if it is one and its sum is right"]},"1E71":{"name":"HOOK_CODE","title":"Hook codes","desc":["Machine code gets here with RST 08h and a byte from 1Bh to 34h. The routine runs with this ROM paged in and returns to the byte after the code."],"in":["A = the code, less 1Bh"]},"1E94":{"name":"HOOK_32","title":"Hook 32h: call any address in this ROM","in":["HD_11 = the address"]},"1E98":{"name":"HOOK_31","title":"Hook 31h: only creates the system variables"},"1ECD":{"name":"CONS_IN","title":"Hook 1Bh: wait for a key","out":["A = the key"]},"1EE0":{"name":"CONS_OUT","title":"Hook 1Ch: print on the screen","in":["A = the character"]},"1EF0":{"name":"PRT_OUT","title":"Hook 1Fh: print on the ZX Printer"},"1EF5":{"name":"KBD_TEST","title":"Hook 20h: is any key pressed?","out":["NZ if so"]},"1EFD":{"name":"READ_SEQ","title":"Hook 25h: read the next record of a PRINT file","in":["IX = channel"]},"1F0B":{"name":"RD_RANDOM","title":"Hook 27h: read a record of a PRINT file","in":["IX = channel, CHREC = record number"]},"1F18":{"name":"CLOSE_NET","title":"Hook 2Eh: close a network channel","in":["IX = channel"]},"1F25":{"name":"GET_PACK","title":"Hook 2Fh: receive a block from the network","in":["IX = channel"],"out":["Carry set if there was none"]},"1F3F":{"name":"RD_SECTOR","title":"Hook 28h: read a sector","in":["IX = channel, CHREC = sector number"],"out":["Carry set, and the buffer cleared, if it is damaged or part of a SAVEd file"]},"1F7A":{"name":"RD_NEXT","title":"Hook 29h: read the next sector","in":["IX = channel, with the motor running"],"out":["As for hook 28h"]},"1F85":{"name":"WR_SECTOR","title":"Hook 2Ah: write a sector","in":["IX = channel, CHREC = sector number"]},"1FD4":{"name":"CLR_BUFF","title":"Clear the buffer","desc":["Fills everything from the header to the end with the header's first byte. That includes the preamble that has to be in front of the record if this buffer is written."]},"1FE4":{"name":"GET_DESC","title":"Hook 33h: read a header and its record descriptor","out":["Carry set if there was nothing useful"]},"1FF6":{"name":"OP_B_CHAN","title":"Hook 34h: open a \"b\" channel","out":["DE = the channel record"]}},"labels":{"1013":"SCOUT_END","1015":"LP_SCOUT","1051":"N_ACTIVE","1087":"DEL_0_1","1089":"OUTPAK_L","1135":"T_CH_NAME","1143":"TEST_MAP","1163":"FILL_MAP","1168":"ST_MAP_AD","1233":"CHK_M_EOF","1279":"NXT_SCT","1300":"CP_NAME","1351":"NXT_B_MAP","1362":"FAILED","1374":"NO_PRT","1407":"ALL_CHARS","1418":"ALLCHR_2","1423":"CKNAM_END","1431":"NXT_BYTE","1439":"STCHK","1463":"STO_DISP","1469":"UPD_POINT","1482":"LCHAN","1522":"HEX_LINE2","1544":"TON_DELAY","1570":"ALL_MOTRS","1586":"OFF_MOTOR","1597":"NXT_MOTOR","1608":"CHK_AG_2","1620":"DR_READY","1633":"IN_M_BLK","1653":"DELAY_BC1","1669":"RDLOOP3","1686":"READY_R2","1696":"RD_BYT_1","1787":"UPD_STRM","1818":"M_AGAIN","1827":"MOVE_OUT","1832":"MOVE_EOF","1883":"CHECK_N","1899":"USE_R","1921":"SA_DRI_2","1929":"SA_DRI_3","1943":"SA_DRI_WR","1982":"F_HD_2","00E7":"NREPORT_2","0133":"SC_L_LOOP","0139":"NREPORT_1","01A3":"NXT_1","025A":"EACH_VAR","05A7":"ALL_BYTES","05BF":"TEST_RET","05E0":"RETAD_SYN","07DA":"NO_M_ARR","07F4":"NONS_BSC","0819":"NUM_ARR","0872":"SA_BLK_LP","0895":"SA_B_END","08DC":"LD_HEADER","0AD4":"NXT_ENTRY","0BD6":"SERIAL_IN","0EAF":"DL_LOOP","120D":"RWF_ERR","12C1":"NOREAD","15BF":"NOT_PROT","198A":"F_HD_3","1A11":"SA_MAP_LP","1A2E":"RE_MAP_LP","1B26":"OP_F_X","1B75":"FORMAT_1","1CDE":"MOVE_NA","1D4D":"FR_SC_LP","1D51":"FR_S_LPB","1D55":"FR_S_RES","1D5E":"PRNM_LP","1D8A":"ERASE_1","1DF4":"LP_B_MAP","1DF8":"NOINC_C","1E3A":"CHK_W_MAP","1ED2":"WTKEY","1F08":"INCREC","1F3A":"GP_ERROR","1F45":"NO_GOOD","1FF1":"NOT_RECV","0130":"PROG_LINE","013B":"TEST_LOW","0144":"LINE_LEN","014E":"SKIP_NUM","0152":"EACH_ST","015D":"CHKEND","0165":"CHKEVEN","0169":"CHKEND_L","016F":"S_STAT","01A5":"NEXTNUM","023D":"VAR_EXIST","0276":"FETCH_ERR","02A7":"PR_REP_LP","02B4":"END_PR_MS","0494":"MISSING_D","04A6":"CAT_SCRN","04B2":"OREPORT_1","04BF":"NO_FOR_M","04CD":"FOR_B_T","04D3":"NOT_FOR_B","04E7":"FOR_M","0500":"NOT_OP_M","051C":"OPEN_RS","051F":"NOT_OP_B","0529":"OP_M_C","052F":"NREPORT_C","0584":"NONSENSE","058E":"ALL_STRMS","05DD":"RETAD_RUN","05E2":"BREAK_PGM","060C":"TEST_NEXT","062D":"NREPORT_3","064C":"NREPORT_4","0663":"NREPORT_2B","0681":"NREPORT_5","0683":"NREPORT_9","069F":"NREPORT_6","06A1":"NREPORT_8","06CC":"ENDHERE","0716":"NO_NAME","0722":"NOT_NET","073C":"OREP_1_2","0750":"END_EXPT","079A":"DEFLT_0","079F":"PAR_1","07A7":"TEST_SAVE","07B2":"PAR_2","07B8":"END_CODE","07F2":"EXISTING","07F6":"G_TYPE","0803":"VR_DATA","080E":"LD_DATA","081C":"END_DATA","0849":"SAVE_M","084F":"SA_HEADER","0854":"HD_LOOP","086E":"SA_BLOCK","0881":"S_BLK_END","0892":"SA_NET","08D1":"TS_L_NET","08D7":"TS_L_RS","08E4":"LD_HD_NET","08EB":"LD_HD_RS","08F0":"LD_HDR_2","08F6":"TEST_TYPE","0906":"NREPORT_N","0908":"TST_MERGE","0915":"T_M_CODE","091D":"LD_BLOCK","0934":"NREPORT_L","0936":"LD_BLK_2","0945":"LD_BLK_3","0956":"LD_BLK_4","095D":"LD_BLK_5","0966":"LD_NO_PGM","096B":"MERGE_BLK","0977":"NO_AUTOST","0998":"TST_MR_N","09A4":"MERGE_END","09A7":"LD_PR_AR","09B9":"LD_PROG","09C2":"TST_SPACE","09CB":"TST_TYPE","09E2":"T_LD_NET","09EC":"RCLM_OLD","09F7":"CRT_NEW","0A13":"END_LD_PR","0A19":"SET_PROG","0A52":"NO_AUTO","0A6E":"LV_BN","0A76":"LV_N","0A7D":"LV_B","0A82":"LV_BN_E","0A8E":"VR_BN","0A93":"LVBN_END","0AE8":"END_SET","0B95":"REC_BYTE","0BAF":"READ_RS","0BC3":"TST_AGAIN","0BCF":"START_BIT","0BD8":"BD_DELAY","0BEE":"WAIT_1","0BEF":"WAIT_2","0BF7":"T_FURTHER","0C1B":"SER_IN_2","0C1D":"BD_DELAY2","0C34":"END_RS_IN","0C4F":"NOT_LEAD","0C55":"NOT_GRAPH","0C6C":"EMIT_CH","0C70":"CTRL_CD","0C82":"NOT_CR","0C8C":"SPC_COUNT","0C92":"CMM_LOOP","0C9A":"CMM_LP2","0CA5":"NOT_CMM","0CB5":"TAB_PROC","0CB8":"STORE_COD","0CE6":"TST_WIDTH","0CEE":"TAB_MOD","0CF4":"TABZERO","0CF9":"TABLOOP","0D1C":"BD_DEL_1","0D21":"TEST_DTR","0D2C":"SER_OUT_L","0D32":"BD_DEL_2","0D48":"BD_DEL_3","0D78":"IN_AGAIN","0D87":"NO_READ","0D8A":"ACC_CODE","0D94":"END_INPUT","0D98":"INKEYS","0DBB":"TEST_BUFF","0DD5":"TST_N_EOF","0DDC":"GET_N_BUF","0DE2":"TRY_AGAIN","0DFC":"TIME_OUT","0E17":"TEST_OUT","0E25":"ST_BF_LEN","0E62":"CHKS1","0E71":"CHKS2","0E77":"SENDSCOUT","0E93":"SP_DL_1","0E9A":"INC_BLKN","0EA2":"SP_N_END","0EAC":"BR_DELAY","0EC4":"CHKS3","0EDD":"BRCAST","0EE2":"TEST_BLKN","0EFF":"GETNB_END","0F24":"CHKS4","0F30":"STORE_LEN","0F3E":"GETBF_END","0FCA":"MAKESURE","0FD9":"CLAIMED","0FED":"WT_SYNC","101A":"DELAY_SC","102F":"ALL_BITS","103A":"S_SC_DEL","104C":"END_S_DEL","105A":"INPAK_2","105B":"INPAK_L","106B":"UNTIL_MK","108F":"UNT_MARK","10B3":"CHK_LOOP","10E7":"NEXT_CHAN","10F1":"CHAN_SPC","11D0":"TEST_MCHL","11E5":"NXTCHAN","11EF":"RCLM_MAP","120F":"TEST_M_BF","123D":"NEW_BUFF","125F":"GET_R_LP","12B1":"G_REC_ERR","12FC":"NOFULL","138B":"CLOSE_M","139B":"NOEMP","13C7":"ENTRY","13CD":"ENTRY_2","13DD":"ROTATE","144A":"NXT_STRM","145C":"NOTRIGHT","14A6":"LPEND","14E7":"CONV_1","153D":"TURN_ON","154C":"REPTEST","154E":"CHK_PRES","155B":"NOPRES","15D0":"OUT_M_BYT","15F2":"GET_M_BLK","15F6":"CHK_AGAIN","15FD":"CHKLOOP","160F":"CHK_LP_2","162A":"READY_RE","165C":"RDLOOP1","165E":"RDLOOP2","166B":"RDLOOP4","167C":"SYNC_RD","169D":"RD_BYT_2","16A5":"RD_BYT_3","16AD":"ENDRD","16C4":"WR_BYT_1","16C8":"WR_BYT_2","16CD":"WR_BYT_3","175C":"CL_N_CH","176B":"CL_M_CH","177D":"RCLM_CH","17A2":"UPD_NXT_S","17C0":"EX_CHANS","17D0":"CHK_TEMPM","17DC":"CHK_TEMPN","17EB":"PT_N_CHAN","181E":"I_AGAIN","186A":"OP_CHAN","188F":"CHECK_R","18BC":"CL_CHK_N","18D9":"STAR_SA","18ED":"NEW_NAME","194F":"SA_DRI_4","196A":"END_SA_DR","19D0":"USE_REC","19EA":"LOOK_MAP","1A49":"VE_M_E","1A55":"VE_FAIL","1A57":"F_REC1","1A64":"UNTILFIVE","1A7B":"F_ERROR","1AC9":"ENDC","1AE9":"MAKE_PERM","1AFF":"STORE_DSP","1B16":"OP_F_L","1B41":"OP_F_2","1B46":"OP_F_3","1B49":"OP_F_4","1B5B":"DP_F_5","1BAB":"WR_F_TEST","1BDF":"TEST_SCT","1BF6":"CHK_SCT","1C05":"CHK_SCT2","1C1E":"CHK_NSECT","1C40":"MARK_FREE","1C4D":"MK_BLK","1C68":"CAT_LP","1C77":"CAT_LP_E","1C8B":"IN_NAME","1CA0":"SE_NAME","1CAA":"T_NA_1","1CB5":"T_NA_2","1CC1":"ORD_NAM","1CDA":"INS_NAME","1CF4":"F_N_SCT","1CFF":"BF_FILLED","1D22":"OT_NAMS","1D27":"NONAMES","1DA7":"ERASE_LP","1DC3":"ERASE_2","1DE5":"TST_NUM","1DF0":"LP_P_MAP","1E03":"ERASE_MK","1E06":"ERASE_MK2","1E31":"T_OTHER","1E77":"CLR_ERR","1EE3":"OUT_CODE","1F57":"USE_C_RC","1F75":"DEL_B_CT","1FA1":"WR_S_1","1FB3":"WR_S_2","1FBB":"WR_S_3"},"comments":{"1013":"Let the rest of the scout go by","1015":"A pause for each bit","1029":"E = our number","1032":"Next bit, highest first","1041":"No: someone else is there","1051":"Is anything there?","1058":"No: zero clear","1070":"The 1 falls out after eight","1087":"A leading pulse","1089":"One byte","1102":"80 bytes for the stack, but none for the map","1110":"Insert it","1115":"First 25 bytes from the table","1129":"Correct the addresses of names and data","1131":"No name given","1135":"Copy the name","1143":"Is there a map?","1159":"The channel has just moved","1163":"Every sector \"in use\"","1168":"Record where the map is","1176":"Preamble for sector headers","1207":"Open for writing?","1215":"Length of the record","1233":"Last record?","1258":"1275 sectors, five times round a full tape","1262":"Damaged or another file","1264":"Free","1269":"The right record?","1275":"Is it good?","1279":"Next sector","1287":"Reads the whole record","1298":"Bit 1 is set at the end of a file, or when 512 bytes are used","1312":"Length","1329":"Both sums","1339":"To the tape","1362":"Wait for a header","1368":"In use","1374":"Erase head on","1378":"Leave the start of the gap alone","1387":"In use now","1394":"Last record","1418":"The rest must be spaces","1423":"Finish","1431":"Each byte","1434":"Add 1 and the carry","1439":"Next","1453":"This channel?","1457":"Yes: closed","1460":"Yes: move it down","1463":"Store it","1469":"Next stream","1479":"From the fifth channel","1482":"Each channel","1498":"Is its map after the one that went?","1541":"About 40 ms","1544":"Wait","1549":"How long to look for a gap between sectors","1560":"A = 0: stop","1570":"Each drive","1571":"Not this one","1574":"Data line for \"on\"","1578":"Clock high","1586":"Off","1597":"Next","1608":"Then for the next gap","1620":"Has the preamble passed?","1633":"The hardware makes INIR wait for each byte","1644":"CAPS SHIFT","1669":"Then for the next gap","1686":"Check it","1694":"Descriptor first","1696":"256 bytes: B is 0 after INIR and the first pass","1708":"Same as the main ROM here","1709":"In case this is the first use","1719":"BC = its displacement","1726":"Main ROM 16EBh: set the stream to its starting value","1729":"Is the channel after the first four?","1735":"No: that is all","1740":"Its letter","1741":"Now a temporary channel: an error or BREAK will remove it","1747":"Its length","1755":"No: end the line","1766":"The last block","1784":"Correct the streams","1787":"Each stream","1793":"After this channel?","1798":"Yes: move it down","1803":"Open the destination","1809":"That may have moved the source up","1818":"Take a byte from the source","1821":"Got one","1823":"Nothing yet","1827":"Give it to the destination","1832":"End of the file","1843":"The source has moved down","1852":"Close it","1855":"Remove what is left","1871":"Microdrive","1883":"Network","1899":"A temporary RS232 channel","1902":"9 bytes","1913":"Divide by 512","1917":"E = free sectors","1921":"Fill the buffer","1929":"Each byte","1943":"Copy it","1956":"More copies?","1965":"Record 0","1982":"It must not be a PRINT file","1997":"9 bytes","0000":"Forget where RST 0 was called from","0001":"No command is in progress any more","0005":"RET with the main ROM paged in","0008":"Same as the main ROM here","000B":"Look at the return address without removing it","0010":"Will be put back by the code in RAM","0013":"HL = address of the word","0018":"FLAGS bit 7: set when running","0021":"Checking syntax: show the marker","0028":"The lower screen is needed for a report","0041":"Checking syntax: show the marker","0043":"Does the program want errors itself?","0046":"Remove temporary channels, stop the motors","0049":"Loading a program?","0055":"BREAK?","005C":"BREAK while a program was loading: the old one is gone","005F":"so return to address 0, a full reset","0068":"Mark the place in the line","006E":"Throw away everything below the error address","0072":"Main ROM, 16C5h: SET_STK, then the error address","0080":"To the user's routine, with the main ROM paged in","0081":"DE = the address after the RST","0084":"Put it into the CALL in RAM","0088":"Return past the word","0089":"and get the caller's DE into HL","008A":"then back into DE","008B":"A zero return address means \"from CALBAS\"","008F":"MAIN_ROM + 8: the RST 08h that comes back","0093":"Run SBRT","0097":"with the main ROM paged in","009A":"Keep the routine's flags","009B":"Zero return address: RST 10h is finishing","009F":"Yes: recover AF","00A0":"Drop the zero","00A1":"HL as the routine left it","00A6":"Main ROM: the return address inside CALL_SUB","00AC":"No: an error or a hook code","00AF":"The channel routine returns to the main ROM","00B3":"The real address is 5 bytes further on: DE is at +0 or +2, and was moved on by one","00BA":"HL = this ROM's input or output routine","00BC":"Create the variables if this is the first time","00BD":"Network and RS232 output at rest","00C1":"Microdrive motors, writing and erasing off","00C6":"The return address, which points at the code byte","00C8":"Main ROM 007Bh: LD A,(HL), RET. This reads the byte after the RST 08h, wherever it is","00CE":"FFh is \"0 OK\"","00D0":"Something else","00D2":"Is this just after NEW or the first use?","00D8":"A line typed in, not a program?","00E1":"First byte typed","00E2":"RUN?","00E4":"Yes: load the program called \"run\"","00E9":"Hook codes start at 1Bh","00EE":"0Bh, \"C Nonsense in BASIC\"?","00F2":"0Eh, \"F Invalid file name\"?","00F6":"17h, \"O Invalid stream\"?","00F8":"Anything else is a plain error","00FB":"Remember where the main ROM got stuck","0102":"INPUT in progress?","0106":"Then it is only bad input","0109":"Already inside one of our commands?","010D":"Then the error is real","0110":"Now we are","0117":"Checking a typed line: PPC high = FFh","0120":"A typed line, or a program?","0127":"A typed line: past its line number","012B":"First character","0133":"High byte of the line being run","0136":"Compare with this one","0137":"This one is not past it","013C":"High byte is lower: not yet","013E":"Low byte","0145":"DE = length of the line","0149":"Found it","0153":"A hidden number follows","0158":"A quote mark?","015C":"Count it","0161":"THEN also starts a statement","016F":"At the start of the statement. More statements to skip?","0171":"CH_ADD = just before the command","0176":"Running: straight to the command","0178":"Still a typed line?","0180":"Yes: this may be the second syntax check","0184":"A number?","0189":"The marker and five bytes","0190":"Was it before the place where the main ROM stopped?","0197":"No","019A":"Yes: move that marker back too","01AA":"Clear the workspace and calculator stack","01AD":"All parameters \"not given\"","01B1":"The command's token","01B3":"CFh, CAT, becomes 1","01B7":"CAT","01BC":"FORMAT","01C1":"MOVE","01C6":"ERASE","01CB":"OPEN #","01D0":"SAVE","01D5":"LOAD","01DA":"VERIFY","01DF":"MERGE","01E4":"CLS","01E9":"CLEAR","01F0":"Point at the original place","01F7":"CHANS is 5CB6h on a bare Spectrum","01FA":"Minus 5CB7h","01FE":"Already moved","0200":"Return here afterwards","0204":"Empties the calculator stack","020A":"Calculator memory back to its usual place","0210":"Insert after this address","0213":"58 bytes","0216":"A zero return address, to come back through START_2","021A":"MAIN_ROM + 8","021D":"Main ROM: MAKE_ROOM","0227":"19 bytes","022F":"One copy of each file","0234":"80 characters to a line on \"t\"","0238":"and the first column","023D":"Not the first time. \"run\" may no longer be loaded by RUN","0255":"From NTRESP to HD_11","025A":"FFFFh means \"not given\"","0260":"The command is over","0264":"The network and RS232 leave them off","0266":"Remove temporary channels, stop the motors","0269":"Ready for a new key","026D":"Anything in the printer buffer?","0273":"Yes: print it","0276":"Pick the message. HL = address of the code byte","0278":"ERR_NR = the code","027B":"FFh becomes 0, the first message","0280":"FLAGX = 0","0283":"Forget the error marker","0286":"DEFADD = 0","0289":"Stream 0 to channel K","028D":"Clear the workspace","0295":"Clear the lower screen","0297":"Clear it again at the next key","029F":"A = which message","02A0":"One before the first","02A3":"B is not zero, so BC is large enough for the search","02A5":"The numbers 0 to 18h appear nowhere in the text","02A8":"Below a space: the next message","02BA":"Main ROM 1349h: print \", line:statement\"","0489":"To the screen unless a stream is given","048E":"CAT alone?","0497":"CAT #?","04BC":"A name follows","04DD":"It cannot be 0","04ED":"The stream","04FD":"A name follows","0507":"BC = its present displacement","0509":"Streams to K, S, R and P may be opened over","0540":"Put the source out of the way","0546":"TO","054A":"The destination goes where the source was","054D":"Source in D_STR1, destination in D_STR2","0566":"PAPER 7, INK 0","0569":"ATTR_P, and MASK_P = 0","056C":"ATTR_T, and MASK_T = 0","056F":"BORDCR","0572":"P_FLAG","0575":"White border","058F":"Tell CLOSE not to send what is left","05B7":"End of line?","05BB":"Or a colon","05BF":"Checking syntax?","05C1":"Leave from any depth","05C5":"No error","05C9":"Main ROM: STMT_NEXT","05CC":"Syntax check: go on to the next statement","05CF":"SPACE","05D6":"and CAPS SHIFT","05DB":"BREAK is pressed","05DD":"Next statement, when running. Main ROM: STMT_R_1, just after its own BREAK test","05EB":"Nothing to fetch in a syntax check","05FB":"Length must be 1","0606":"Make it a capital","060C":"Is there a number as well? End of line","060F":"End of statement","0612":"A token, such as TO or CODE","063B":"Longest name","0671":"0 is not a drive","0675":"FFFFh: none was given","067B":"Highest drive","0688":"FFh: no name was given","0693":"FFFFh: none was given","0699":"Highest station. 0 means every station","06BE":"A stream number is enough","06D1":"RS232 needs nothing else","0701":"There must be a star","070B":"The device and number","0723":"A program, with nothing after the name","0729":"The same","072B":"SCREEN$","072F":"CODE","0733":"LINE. Accepted after LOAD, VERIFY and MERGE as well, where it does nothing","0737":"DATA","074A":"The line to start at","0757":"End of the variables","075E":"Start","0762":"One less, for the 80h at the end","0765":"Length of program and variables","076D":"Length of the program alone","0794":"SAVE needs an address and length","07BF":"BC = length","07C6":"BC = address","07D2":"MERGE cannot do these","07DE":"Look for the array","07E0":"C = its name, bit 7 set for an array","07E2":"It exists","07E4":"No old array to remove","07E7":"LOAD may create one","07ED":"\"2 Variable not found\"","07F9":"SAVE?","07FF":"A simple string cannot be saved","080E":"Name and type. The name","0812":"1 for numbers","0818":"2 for characters","0820":"The \")\". The \"(\" was LOOK_VARS's","085D":"Network?","0863":"The channel has just been put in front of the program","086A":"so programs and arrays have moved. CODE is taken as fixed, which is wrong below the channel's end","08B3":"Keep what was asked for in D_STR2","08CC":"Read the header from the cartridge","08E4":"One byte from the network. Carry clear means nothing came, or the end of the file","08E7":"Both mean \"try again\" here","0900":"CODE","0904":"Program or array","0912":"LOAD","0915":"CODE, or any VERIFY. MERGE only works with programs","091D":"Is the length right? Length asked for, or the length in memory","0926":"None: use the one in the header","0928":"Is the file longer?","092A":"No. For VERIFY that includes a file that is too short","092C":"LOAD or VERIFY?","0936":"Where does it go? Address asked for","0939":"A Microdrive channel?","0940":"Yes: this copy was corrected when the channel moved memory","095A":"No: use the one in the file, as it was when it was saved","096E":"Is there a line number?","0972":"Yes: refuse","0980":"End marker","0989":"Main ROM 08CEh: the merging loop","098C":"Microdrive?","098F":"\"M\", temporary","09AB":"Address of the old array, or of the program","09B0":"0 if there was no array","09B3":"A new one needs three more bytes","09C0":"None","09D0":"It is a program","09FA":"Before the 80h at the end of the variables","0A03":"Its name","0A0D":"Its length","0A21":"Remove the old program and variables","0A2F":"Make room for the new ones","0A33":"Length without variables","0A3F":"Is there a line number?","0A60":"Nothing to do","0A63":"Microdrive?","0A99":"Drive 1","0AA0":"Three letters","0AB2":"The header to look for","0AC0":"No statement number","0AD8":"HL = this speed","0ADA":"4Bxxh is 19200, the last one","0ADF":"Fast enough?","0B24":"Correct the addresses of names and data","0B28":"Copy from the last byte down","0B34":"\"b\"?","0B3C":"Yes: change the letter","0B3F":"and the output","0B46":"and the input","0B54":"Displacements count from CHANS, less 1","0B5A":"Streams table, from stream 0","0B85":"Seven bits","0B88":"Is there a byte left over?","0B8F":"Yes: take it","0B99":"Border colour for input and output","0BA2":"800 tries","0BA7":"BC = half a bit","0BAD":"CTS on: ready to receive","0BC8":"Gave up: keep the \"nothing\" flags","0BC9":"CTS off","0BD1":"The 1 falls out after eight","0BD3":"Allow for the time spent already","0BD6":"Half a bit, then a whole one each time","0BE1":"The bit is upside down","0BE8":"CTS off","0BEB":"Turn it the right way up","0C2E":"Keep it for next time","0C3C":"Below RND: not a token","0C40":"Spell it out, through this routine again","0C47":"Leading space wanted","0C4D":"Not after a space","0C5A":"Next column","0C5D":"Past the width?","0C65":"Yes: new line first","0C74":"Column 0","0C7D":"Line feed as well","0C8E":"The next column","0CA5":"AT, TAB and colour codes. AT","0CA9":"TAB","0CAD":"Below INK: ignored","0CB0":"The others have one number after them. So this also takes 18h to 1Fh, which have none","0CB8":"Remember the code. TVDATA","0CC2":"The output address in the channel record","0CD0":"Back to normal","0CD7":"Which code was it?","0CDA":"AT: the column is this one","0CDE":"TAB: the first","0CE1":"Colours: nothing to do","0CE9":"Never ends if the width is 0","0CF6":"Column 0 is done with a new line","0D07":"11 bits","0D09":"The line is upside down","0D0B":"Border colour for input and output","0D10":"Data line to RS232, not the network","0D15":"At rest","0D2A":"Start bit","0D39":"Next bit, lowest first, then zeros for the stop bits","0D66":"Main ROM: ED_ERROR","0D6B":"Not INPUT: one character","0D6E":"Drop the editor's return addresses","0D74":"and its error address","0D7D":"Read a byte","0D8A":"Put it in the line. Carriage return ends the line","0D8E":"Main ROM 0F85h: add a character at the cursor","0D9E":"Got one","0D9F":"Nothing there","0DA0":"End of file: MOVE wants to know","0DA6":"It does: carry and zero both clear","0DB3":"Something waiting to be sent?","0DB7":"No: good. Otherwise the channel is an output one","0DBB":"Anything left in the buffer? Bytes in the block","0DC1":"Bytes taken","0DCE":"Moves IX into the buffer. Callers must not use it afterwards","0DD0":"The byte","0DD5":"Was that the last block? 1 marks the last one","0DF0":"Nothing taken yet","0DF4":"Last block or not","0DFC":"Nothing for us. From station 0: wait for ever","0E0E":"Has it been used for reading?","0E17":"Is the buffer full? Count goes from FFh to 0 when it is","0E1E":"Not the last block","0E23":"This is the first of the next","0E2A":"Moves IX into the buffer","0E36":"Broadcasts are not answered","0E3F":"One byte","0E43":"It must be 1","0E52":"B = bytes in it","0E5D":"The data","0E69":"The header","0E76":"Timing matters from here","0E7E":"Header","0E81":"No answer: start again","0E8F":"No data","0E91":"Let the receiver get ready","0E95":"Data","0EBA":"Header","0ECA":"Who is it for?","0ED0":"Us?","0ED7":"And from the station we are listening to?","0EDD":"A broadcast. Do we want one?","0EE2":"Is it the next block? Number received","0EE5":"Number expected","0EEE":"Yes","0EF0":"Meant to spot the block before, which comes again when our answer was lost. It would be FFFFh here, and DEC makes that FFFEh","0EF3":"So this always returns, with no answer sent","0EF7":"DEC does not change carry either","0F06":"The header was good","0F2D":"The data was good","0F36":"Expect the next one","0F56":"Its size","0F63":"Leave 80 bytes for the stack","0F76":"Correct the addresses of names and data","0F85":"The other station","0F8A":"This one","0F97":"Everything else is 0","0FB2":"Nothing written: nothing to send","0FB7":"The end-of-file mark","0FBE":"192 to 255 tries","0FE6":"Broadcast: keep waiting","0FF2":"SPACE","0FF6":"and CAPS SHIFT, in turn","102D":"In use: wait again","103C":"Is the wire as we left it?","105F":"Network, with WAIT on","108A":"The wire is upside down","108B":"Start bit","10A5":"HL' = 0: no map found","10BD":"Temporary or not","10BF":"A Microdrive one?","10C3":"For the same drive?","10CB":"Yes: note its map","10DA":"The same file?","10DF":"Being written?","10E3":"No: reading twice is fine","114A":"No: make one","118C":"And for records","11B0":"Remove the record","11C1":"Correct the streams","11F9":"Correct the other maps' addresses","120F":"Is there one in the buffer? Position","122C":"The byte","123A":"End of file: carry and zero clear","128F":"A header, not a record","12B3":"IX = the start of the record","12CB":"Into the buffer","12D7":"512 yet?","12E0":"Let the tape get up to speed","12F3":"The channel is lost, with what was in it","131B":"Record number","131E":"A record, not a header","133C":"Buffer is empty again","138E":"Reading?","13B3":"Check the sum","13B8":"It must be a header","13D6":"Byte = number / 8","13DA":"Bit = number AND 7","143F":"Compare, then store","149E":"Yes: 32 bytes down","157F":"Clock low","159C":"Clock left high","15C6":"Write head on","15D5":"Write head off","161E":"Now for the sync signal","163E":"SPACE","164D":"\"L BREAK into program\"","168E":"The byte to expect","16BD":"Preamble and descriptor","170C":"Back to 0 to 15","170E":"Send what is left","171D":"Not open","174B":"\"t\"?","174F":"CLEAR #?","17C3":"End of the list","17E6":"Removed, but the streams are not corrected","17F9":"Open the source","183D":"Close the destination","185C":"Is a stream given?","187C":"A SAVEd file?","18AC":"A stream stays open","18D3":"Write protected?","18DF":"Reads the whole tape if it is not","18E6":"New","18ED":"Start a copy. Not a PRINT file","18F4":"The motor is already running","18FF":"Header first","190B":"Is there room? 9 header bytes. Should be 8: a last sector that is exactly full counts twice","192D":"512?","195F":"Not the last record","199D":"Length, from the header","19A3":"Number of records","19AE":"Clear the map","19BB":"Record 0 has 9 bytes less","19C6":"and starts 9 bytes later","19D7":"Record 0 is done","19DB":"DE = 512 times its number, less 9","19F1":"Tick it off","19F4":"Copy or compare","1A00":"The map again","1A05":"Return address","1A80":"The map is still on the stack here too","1AA0":"Below it: no change","1AA6":"Above everything BASIC uses: no change","1ACC":"Address of the stream in STRMS","1ADB":"Reading?","1AE3":"Write protected?","1AF7":"A SAVEd file?","1AFD":"Too late: the channel is no longer temporary, and no stream has it","1B0F":"Raised to three more than each sector seen","1B27":"Damaged or another file","1B29":"Free","1B2B":"Found","1B33":"Record 0?","1B53":"A new file","1B63":"Without looking for sectors: there may be none","1B75":"Write and erase on","1B79":"Sectors 254 to 1","1B80":"Cartridge name into the header","1B95":"A header","1B99":"A record, marked as in use","1BB0":"Its number","1BC4":"Gap between header and record","1BF2":"Raised to three more than each sector seen","1C11":"Is it good?","1C52":"The stream","1C61":"Raised to three more than each sector seen","1C84":"In use","1C86":"Free","1C8B":"Add its name to the list. Names that start with CHR$ 0 are not shown","1C9D":"C = names so far","1CB9":"In the list already","1CC5":"Ten bytes for each","1CF0":"50 names: stop reading. Free sectors not reached yet are not counted","1D08":"Name of the cartridge","1D2B":"Two sectors to a K","1D9D":"Records in the file: not known","1DA0":"1275 sectors, five times round a full tape","1DD2":"Mark it","1DDC":"Last record?","1DE2":"Now the number of records is known","1E09":"Marked?","1E12":"Erase head on","1E28":"Free now","1E71":"26 of them","1E77":"Find the routine. This was not an error","1E7F":"Return after the byte","1EE1":"Stream -2, the main screen","1EE6":"Do not stop to ask \"scroll?\"","1F03":"\"8 End of file\"","1FCD":"In use now","0242":"FLAGS3: RUN may load \"run\"","0243":"VECTOR","0245":"SBRT: HL is filled in","0248":"and so is the address","024B":"Keep the HL that comes back","024E":"To the zero address, so to START_2 by way of RST 08h","024F":"BAUD: 9600","0251":"NTSTAT 1, IOBORD black, SER_FL empty","0396":"Left over from \"Header mismatch error\". No code uses it","14B5":"\"M\", temporary","14BC":"CHBYTE and CHREC","14BF":"CHNAME","14C9":"CHFLAG: writing until a file is found","0B6B":"Paging addresses: the real routines are 5 bytes on","0AF3":"50 baud","0AF7":"110 baud","0AFB":"300 baud","0AFF":"600 baud","0B03":"1200 baud","0B07":"2400 baud","0B0B":"4800 baud","0B0F":"9600 baud","0B13":"19200 baud","1E99":"1Bh: wait for a key","1E9B":"1Ch: print on the screen","1E9D":"1Dh: read a byte from RS232","1E9F":"1Eh: send a byte to RS232","1EA1":"1Fh: print on the ZX Printer","1EA3":"20h: is a key pressed?","1EA5":"21h: start or stop a drive","1EA7":"22h: make a channel and look for its file","1EA9":"23h: close a Microdrive channel","1EAB":"24h: erase a file","1EAD":"25h: read the next record","1EAF":"26h: write a record","1EB1":"27h: read a given record","1EB3":"28h: read a given sector","1EB5":"29h: read the next sector","1EB7":"2Ah: write a given sector","1EB9":"2Bh: make a Microdrive channel","1EBB":"2Ch: remove a Microdrive channel","1EBD":"2Dh: make a network channel","1EBF":"2Eh: close a network channel","1EC1":"2Fh: receive a network block","1EC3":"30h: send a network block","1EC5":"31h: only create the system variables","1EC7":"32h: call an address in this ROM","1EC9":"33h: read a header and record descriptor","1ECB":"34h: open a \"b\" channel","0130":"Look for the line in the program","013B":"Right line yet?","0144":"Skip to the next line, or stop here","014E":"Step over a number in the line","0152":"Skip one statement","015D":"End of statement: a colon, or THEN","0165":"But not inside a string","0169":"The line must not end first","01A5":"To the end of the line","02A7":"Print it, up to the next number","02B4":"Finish as the main ROM does","0494":"No drive number","04A6":"The drive number","04B2":"Nonsense","04BF":"Which device?","04CD":"Set the RS232 speed","04D3":"Set this machine's station number","04E7":"Format a cartridge","0500":"Is the stream free?","051C":"RS232","051F":"Network","0529":"Microdrive","052F":"The stream is in use","0584":"Not a command","058E":"Each stream in turn","05E2":"Stop with \"L BREAK into program\"","062D":"Not a device","064C":"Name too short or too long","0663":"Not a stream","0681":"Bad drive number","0683":"No drive number","069F":"Bad station number","06A1":"No station number","06CC":"Check what was given","0716":"Is it the network?","0722":"What kind of file?","073C":"Nonsense","0750":"A program","079A":"LOAD CODE with no numbers","079F":"First number: the address","07A7":"No second number","07B2":"Second number: the length","07B8":"Fill in the header for CODE","07F2":"It must be an array","07F6":"Header for an array","0803":"Length, from the variable","081C":"There must be a pair of brackets","0849":"To a Microdrive","084F":"To the network or RS232: header first","0854":"Send the nine bytes","086E":"Then the data","0881":"Finish off","0892":"Over the network","08D1":"From the network","08D7":"Read nine bytes","08EB":"One byte from RS232","08F0":"Store it","08F6":"Does it match what was asked for?","0906":"Not the right kind of file","0908":"A program or array","0934":"VERIFY failed","0945":"Allow for the network channel","0956":"Was there an address?","095D":"A program goes to PROG","0966":"Read or compare it","096B":"MERGE","0977":"Load it into the workspace, then merge","0998":"Network?","09A4":"The command is finished","09A7":"LOAD a program or an array","09B9":"How much more memory is needed?","09C2":"Is there room?","09CB":"Remove the old array","09E2":"Allow for the network channel","09EC":"Three bytes back is the start of the variable","09F7":"Make the new array","0A13":"Read it","0A19":"Replace the program","0A52":"READ starts from the beginning again","0A6E":"One byte from the network or RS232","0A76":"Network","0A7D":"RS232","0A82":"Store it, or compare","0A8E":"Compare","0A93":"Next byte","0AE8":"Use this one","0B95":"Wait for a start bit","0BAF":"It must be there four times running","0BC3":"Not yet","0BCF":"Read eight bits","0BD8":"Wait for the middle of the bit","0BEE":"Wait out the stop bit","0BEF":"Then listen for three more bits' worth","0BF7":"Has a second byte started?","0C1B":"Read it in the same way","0C1D":"Wait for the middle of the bit","0C34":"Finish","0C4F":"Graphics cannot be printed","0C55":"Control codes","0C6C":"Send it","0C70":"Carriage return","0C82":"PRINT comma: to the next multiple of 8","0C8C":"Count the spaces","0C92":"Is it a multiple of 8?","0C9A":"Print them","0CB5":"AT and TAB have two","0CE6":"Bring the column into the width","0CEE":"Subtract one line's width","0CF4":"Go there","0CF9":"Print spaces up to it","0D1C":"Wait one bit, in case another byte has just gone","0D21":"Is the other end ready?","0D2C":"Send a bit","0D32":"Wait one bit","0D48":"Wait once more","0D78":"Read a line","0D87":"Nothing yet: try again","0D94":"The line is complete","0D98":"One character","0DDC":"Fetch another block","0DE2":"Wait for a scout, then a header","0E25":"Store it","0E62":"Add it up","0E71":"Add that up too","0E77":"Claim the network","0E93":"A short wait","0E9A":"Next block number","0EA2":"Finish","0EAC":"Give listeners time to deal with a broadcast","0EC4":"Check its sum","0EFF":"Not a new block","0F24":"Check the sum","0F30":"Record its length","0F3E":"Success","0FCA":"Look at the wire","0FD9":"First wait for a quiet period","0FED":"Then for the wire to be used","101A":"Inside it","102F":"Send a bit","103A":"Hold it","104C":"Wait for the end of the last bit","105A":"Start","105B":"One byte","106B":"Read a bit","108F":"Send a bit","10B3":"Look at every channel after the first four","10E7":"Next channel","10F1":"Is there room?","11D0":"Does another channel use this drive?","11E5":"Next channel","11EF":"No: remove the map","123D":"Fetch the next record","125F":"Try a sector","12B1":"Not wanted","12FC":"Fill in the record descriptor","138B":"Close a Microdrive channel","139B":"Stop the motor and remove it","13C7":"With the number in E","13CD":"The same, with any map","13DD":"Make the bit","144A":"Each of the 16","145C":"Is it after it?","14A6":"Next channel","14E7":"As a character","153D":"Start it","154C":"Look for six in a row","154E":"Read the gap signal","155B":"Not yet","15D0":"Send it","15F2":"Read a block","15F6":"Wait for the gap to end","15FD":"Eight times running","160F":"Six times running","162A":"Read it","165C":"Wait for the gap to end","165E":"Eight times running","166B":"Six times running","167C":"Has the preamble passed?","169D":"256 more","16A5":"100 more","16AD":"Finish","16C4":"256 bytes","16C8":"256 more","16CD":"102 more","175C":"Network","176B":"Microdrive","177D":"Remove the channel","17A2":"Next stream","17C0":"Each channel","17D0":"A temporary Microdrive channel?","17DC":"A temporary network channel?","17EB":"Next channel. Temporary \"t\" and \"b\" channels stay for good","181E":"Wait for one","186A":"No: a device","188F":"RS232","18BC":"Network","18D9":"Is the name in use?","194F":"Last record","196A":"Finish","19D0":"Another record","19EA":"Seen it already?","1A49":"Compare","1A55":"VERIFY failed. The map is still on the stack","1A57":"Read any record of a file","1A64":"Try a sector","1A7B":"Next sector","1AC9":"End of the command","1AE9":"Keep the channel","1AFF":"Attach it to the stream","1B16":"Try a sector","1B41":"No: find record 0","1B46":"A free sector","1B49":"Until the tape has gone round","1B5B":"Finish","1BAB":"Write a sector","1BDF":"Read them all back","1BF6":"A sector","1C05":"Tested already?","1C1E":"Until the tape has gone round","1C40":"Write empty records in the good sectors","1C4D":"One of them","1C68":"A sector","1C77":"Its record","1CA0":"Compare with each, from the start","1CAA":"Compare ten characters","1CB5":"Same, before or after?","1CC1":"Goes here: move the rest up","1CDA":"Put it in","1CF4":"Until the tape has gone round","1CFF":"Print it","1D22":"Each name","1D27":"Free space","1DA7":"A sector","1DC3":"Is it ours?","1DE5":"Have we got them all?","1DF0":"Count the marks","1E03":"Now write","1E06":"Wait for a header","1E31":"Any left?","1EE3":"Print A on another stream","1F57":"Read and check the record","1F75":"Not for you","1FA1":"Wait for it","1FB3":"Write protected?","1FBB":"Write it"},"operands":{"0B28":"TCHAN_DAT+0Ah"},"symbols":{"5C08":{"name":"LAST_K","kind":"sysvar","desc":"Last key pressed"},"5C0B":{"name":"DEFADD","size":2,"kind":"sysvar","desc":"Arguments of the DEF FN being evaluated, or 0"},"5C0E":{"name":"TVDATA","size":2,"kind":"sysvar","desc":"Parameters of the control code being printed"},"5C10":{"name":"STRMS","size":38,"kind":"sysvar","desc":"Channel offsets for streams -3 to 15"},"5C3A":{"name":"ERR_NR","kind":"sysvar","desc":"Report code, less 1. IY points here"},"5C3B":{"name":"FLAGS","kind":"sysvar","desc":"bit 0 no leading space, bit 1 printer in use, bit 2 L mode when printing, bit 3 L mode at the keyboard, bit 4 128K mode, bit 5 key pressed, bit 6 numeric result, bit 7 running rather than checking syntax"},"5C3D":{"name":"ERR_SP","size":2,"kind":"sysvar","desc":"Stack address of the current error return"},"5C42":{"name":"NEWPPC","size":2,"kind":"sysvar","desc":"Line to jump to"},"5C45":{"name":"PPC","size":2,"kind":"sysvar","desc":"Line being run"},"5C48":{"name":"BORDCR","kind":"sysvar","desc":"Border colour x 8, and the colours of the lower screen"},"5C4B":{"name":"VARS","size":2,"kind":"sysvar","desc":"Start of the variables"},"5C4F":{"name":"CHANS","size":2,"kind":"sysvar","desc":"Start of the channel records"},"5C51":{"name":"CURCHL","size":2,"kind":"sysvar","desc":"Current channel record"},"5C53":{"name":"PROG","size":2,"kind":"sysvar","desc":"Start of the BASIC program"},"5C57":{"name":"DATADD","size":2,"kind":"sysvar","desc":"End of the last DATA item read"},"5C59":{"name":"E_LINE","size":2,"kind":"sysvar","desc":"Line being typed"},"5C5D":{"name":"CH_ADD","size":2,"kind":"sysvar","desc":"Next character to interpret"},"5C5F":{"name":"X_PTR","size":2,"kind":"sysvar","desc":"Where the ? error marker goes"},"5C63":{"name":"STKBOT","size":2,"kind":"sysvar","desc":"Bottom of the calculator stack"},"5C65":{"name":"STKEND","size":2,"kind":"sysvar","desc":"End of the calculator stack, and start of free memory"},"5C68":{"name":"MEM","size":2,"kind":"sysvar","desc":"The calculator's memories, normally MEMBOT"},"5C8C":{"name":"SCR_CT","kind":"sysvar","desc":"Scrolls left before asking 'scroll?', plus 1"},"5C8D":{"name":"ATTR_P","kind":"sysvar","desc":"Permanent colours"},"5C8F":{"name":"ATTR_T","kind":"sysvar","desc":"Temporary colours"},"5C92":{"name":"MEMBOT","size":30,"kind":"sysvar","desc":"The calculator's six memories"},"5CB2":{"name":"RAMTOP","size":2,"kind":"sysvar","desc":"Last byte of BASIC's memory"},"5CB4":{"name":"P_RAMT","size":2,"kind":"sysvar","desc":"Last byte of RAM"},"5CB0":{"name":"T_COLUMN","kind":"sysvar","desc":"Next column on \"t\". Half of the main ROM's NMIADD"},"5CB1":{"name":"T_WIDTH","kind":"sysvar","desc":"Characters to a line on \"t\", normally 80. The other half of NMIADD"},"5CB6":{"name":"FLAGS3","kind":"sysvar","desc":"bit 0 one of our commands is running, bit 1 CLEAR # or an auto-start program, bit 2 errors go to the user, bit 3 network, bit 4 LOAD or MOVE, bit 5 SAVE, bit 6 MERGE, bit 7 VERIFY"},"5CB7":{"name":"VECTOR","size":2,"kind":"sysvar","desc":"Routine for commands that nobody knows, normally ERR_6"},"5CB9":{"name":"SBRT","size":10,"kind":"sysvar","desc":"RAM code for RST 10h: LD HL,nn / CALL nn / LD (SBRT_HL),HL / RET"},"5CBA":{"name":"SBRT_HL","size":2,"kind":"sysvar","desc":"HL on the way in and out, inside SBRT"},"5CBD":{"name":"SBRT_ADDR","size":2,"kind":"sysvar","desc":"Address of the main ROM routine, inside SBRT"},"5CC3":{"name":"BAUD","size":2,"kind":"sysvar","desc":"RS232 delay: 3500000 / (26 x speed) - 2"},"5CC5":{"name":"NTSTAT","kind":"sysvar","desc":"Station number of this machine"},"5CC6":{"name":"IOBORD","kind":"sysvar","desc":"Border colour during input and output"},"5CC7":{"name":"SER_FL","size":2,"kind":"sysvar","desc":"1 if a second RS232 byte is waiting, then the byte"},"5CC9":{"name":"SECTOR","size":2,"kind":"sysvar","desc":"Counts sectors while searching"},"5CCB":{"name":"CHADD_","size":2,"kind":"sysvar","desc":"CH_ADD while a command is being tried"},"5CCD":{"name":"NTRESP","kind":"sysvar","desc":"Network acknowledgement"},"5CCE":{"name":"NTDEST","kind":"sysvar","desc":"Network header: for which station"},"5CCF":{"name":"NTSRCE","kind":"sysvar","desc":"Network header: from which station"},"5CD0":{"name":"NTNUMB","size":2,"kind":"sysvar","desc":"Network header: block number"},"5CD2":{"name":"NTTYPE","kind":"sysvar","desc":"Network header: 1 for the last block"},"5CD3":{"name":"NTLEN","kind":"sysvar","desc":"Network header: bytes of data"},"5CD4":{"name":"NTDCS","kind":"sysvar","desc":"Network header: sum of the data"},"5CD5":{"name":"NTHCS","kind":"sysvar","desc":"Network header: sum of the header"},"5CD6":{"name":"D_STR1","size":2,"kind":"sysvar","desc":"Drive, station or baud rate"},"5CD8":{"name":"S_STR1","kind":"sysvar","desc":"Stream"},"5CD9":{"name":"L_STR1","kind":"sysvar","desc":"Device letter"},"5CDA":{"name":"N_STR1","size":2,"kind":"sysvar","desc":"Length of the name. In MOVE, the source channel"},"5CDC":{"name":"T_STR1","size":2,"kind":"sysvar","desc":"Address of the name"},"5CDE":{"name":"D_STR2","size":2,"kind":"sysvar","desc":"Second set, for MOVE. In LOAD it holds the header that was asked for"},"5CE0":{"name":"S_STR2","kind":"sysvar","desc":"Second stream"},"5CE1":{"name":"L_STR2","kind":"sysvar","desc":"Second device letter. In LOAD, the address asked for"},"5CE2":{"name":"N_STR2","size":2,"kind":"sysvar","desc":"Second name length or channel"},"5CE4":{"name":"T_STR2","size":2,"kind":"sysvar","desc":"Second name address. In SAVE and LOAD, the address of the data"},"5CE6":{"name":"HD_00","kind":"sysvar","desc":"Header: 0 program, 1 number array, 2 character array, 3 CODE"},"5CE7":{"name":"HD_0B","size":2,"kind":"sysvar","desc":"Header: length of the data"},"5CE9":{"name":"HD_0D","size":2,"kind":"sysvar","desc":"Header: start of the data"},"5CEB":{"name":"HD_0F","size":2,"kind":"sysvar","desc":"Header: length without variables, or array name"},"5CED":{"name":"HD_11","size":2,"kind":"sysvar","desc":"Header: line to start at. Also the address for hook 32h"},"5CEF":{"name":"COPIES","kind":"sysvar","desc":"How many copies SAVE * makes"},"00E7":{"name":"PORT_MDR_DATA","kind":"port","desc":"Microdrive data"},"00EF":{"name":"PORT_CONTROL","kind":"port","desc":"Out: bit 0 motor data (also 0 for the network, 1 for RS232), bit 1 motor clock, bit 2 0 to write, bit 3 0 to erase, bit 4 CTS, bit 5 0 for network WAIT. In: bit 0 0 if write protected, bit 1 0 at a sync signal, bit 2 0 in a gap, bit 3 DTR"},"00F7":{"name":"PORT_SERIAL","kind":"port","desc":"Out: bit 0 network or RS232 data. In: bit 0 network, bit 7 RS232"}},"inlineCalls":{"0010":{"space":"the main ROM","names":{"1601":{"name":"MAIN_CHAN_OPEN","desc":"Select the channel of a stream"},"1655":{"name":"MAIN_MAKE_ROOM","desc":"Make room in the middle of BASIC's memory"},"1727":{"name":"MAIN_STR_DATA1","desc":""},"0010":{"name":"MAIN_PRINT_A","desc":"RST 10h: print the character in A"},"0018":{"name":"MAIN_GET_CHAR","desc":"RST 18h: fetch the current BASIC character"},"0020":{"name":"MAIN_NEXT_CHAR","desc":"RST 20h: fetch the next BASIC character"},"0030":{"name":"MAIN_BC_SPACES","desc":"RST 30h: make room in the workspace"},"007B":{"name":"MAIN_READ_CODE","desc":"LD A,(HL) and RET, at the end of TEMP_PTR3"},"02BF":{"name":"MAIN_KEYBOARD","desc":"Read the keyboard and set LAST_K"},"08CE":{"name":"MAIN_ME_NEW_LP","desc":"The loop that merges a program from the workspace"},"0C10":{"name":"MAIN_PO_TOKENS","desc":"Print a keyword"},"0D4D":{"name":"MAIN_TEMPS","desc":"Copy the permanent colours to the temporary ones"},"0D6B":{"name":"MAIN_CLS","desc":"CLS"},"0D6E":{"name":"MAIN_CLS_LOWER","desc":"Clear the lower screen"},"0ECD":{"name":"MAIN_COPY_BUFF","desc":"Print the printer buffer and clear it"},"0F85":{"name":"MAIN_ADD_CHAR","desc":"Add a character at the cursor"},"15E6":{"name":"MAIN_INPUT_AD","desc":"Call the current channel's input routine"},"16B0":{"name":"MAIN_SET_MIN","desc":"Empty the edit line, workspace and calculator stack"},"16BF":{"name":"MAIN_SET_WORK","desc":"Empty the workspace and calculator stack"},"16EB":{"name":"MAIN_CLOSE_2","desc":"Set a stream to its starting value"},"19E5":{"name":"MAIN_RECLAIM_1","desc":"Delete from DE up to HL"},"19E8":{"name":"MAIN_RECLAIM_2","desc":"Delete BC bytes from HL"},"19FB":{"name":"MAIN_E_LINE_NO","desc":"Read the line number of the edit line"},"1C82":{"name":"MAIN_CLASS_06","desc":"Class 6: a number"},"1C8C":{"name":"MAIN_CLASS_0A","desc":"Class 10: a string"},"1CE6":{"name":"MAIN_USE_ZERO","desc":"Put 0 on the calculator stack, if running"},"1E94":{"name":"MAIN_FIND_INT1","desc":"Take a number from 0 to 255 off the stack"},"1E99":{"name":"MAIN_FIND_INT2","desc":"Take a number from 0 to 65535 off the stack"},"1F05":{"name":"MAIN_TEST_ROOM","desc":"Check for free memory"},"28B2":{"name":"MAIN_LOOK_VARS","desc":"Look for a variable"},"2BF1":{"name":"MAIN_STK_FETCH","desc":"Take five bytes off the calculator stack"},"2C8D":{"name":"MAIN_ALPHA","desc":"Is A a letter?"},"2D28":{"name":"MAIN_STACK_A","desc":"Stack the number in A"},"2DE3":{"name":"MAIN_PRINT_FP","desc":"Print a number"}}},"0020":{"type":"error"}},"errorNames":{"10":{"name":"ERR_NOT_PRESENT","text":"Microdrive not present"},"11":{"name":"ERR_NOT_FOUND","text":"File not found"},"12":{"name":"ERR_BAD_HOOK","text":"Hook code error"},"13":{"name":"ERR_CODE","text":"CODE error"},"14":{"name":"ERR_MERGE","text":"MERGE error"},"15":{"name":"ERR_VERIFY","text":"Verification has failed"},"16":{"name":"ERR_WRONG_TYPE","text":"Wrong file type"},"FF":{"name":"ERR_FINISHED","text":"Program finished"},"00":{"name":"ERR_NONSENSE","text":"Nonsense in BASIC"},"01":{"name":"ERR_BAD_STREAM","text":"Invalid stream number"},"02":{"name":"ERR_BAD_DEVICE","text":"Invalid device expression"},"03":{"name":"ERR_BAD_NAME","text":"Invalid name"},"04":{"name":"ERR_BAD_DRIVE","text":"Invalid drive number"},"05":{"name":"ERR_BAD_STATION","text":"Invalid station number"},"06":{"name":"ERR_NO_NAME","text":"Missing name"},"07":{"name":"ERR_NO_STATION","text":"Missing station number"},"08":{"name":"ERR_NO_DRIVE","text":"Missing drive number"},"09":{"name":"ERR_NO_BAUD","text":"Missing baud rate"},"0B":{"name":"ERR_IN_USE","text":"Stream already open"},"0C":{"name":"ERR_READING","text":"Writing to a 'read' file"},"0D":{"name":"ERR_WRITING","text":"Reading a 'write' file"},"0E":{"name":"ERR_PROTECTED","text":"Drive 'write' protected"},"0F":{"name":"ERR_FULL","text":"Microdrive full"}},"structs":{"SYS":{"title":"System variables from IY","size":"80h","equates":true,"desc":"IY holds 5C3Ah, the address of ERR_NR, for as long as BASIC runs. These are the offsets used here.","fields":{"25":{"name":"X_PTR","size":2,"desc":"Where the ? error marker goes"},"30":{"name":"FLAGS2","desc":"bit 0 main screen needs clearing, bit 1 printer buffer in use, bit 2 inside quotes, bit 3 CAPS LOCK, bit 4 channel K in use"},"37":{"name":"FLAGX","desc":"bit 0 string to be deleted before assigning, bit 1 new variable, bit 5 INPUT mode, bit 7 INPUT LINE"},"57":{"name":"P_FLAG","desc":"OVER, INVERSE, INK 9 and PAPER 9, temporary in even bits and permanent in odd"},"76":{"name":"T_COLUMN","desc":"Next column on \"t\""},"77":{"name":"T_WIDTH","desc":"Characters to a line on \"t\""},"00":{"name":"ERR_NR","desc":"Report code, less 1. IY points here"},"01":{"name":"FLAGS","desc":"bit 0 no leading space, bit 1 printer in use, bit 2 L mode when printing, bit 3 L mode at the keyboard, bit 4 128K mode, bit 5 key pressed, bit 6 numeric result, bit 7 running rather than checking syntax"},"02":{"name":"TV_FLAG","desc":"bit 0 lower screen in use, bit 3 mode may have changed, bit 4 automatic listing, bit 5 clear the lower screen on a key"},"0A":{"name":"NSPPC","desc":"Statement to jump to; bit 7 set means no jump"},"0B":{"name":"PPC","size":2,"desc":"Line being run"},"0D":{"name":"SUBPPC","desc":"Statement being run"},"0E":{"name":"BORDCR","desc":"Border colour x 8, and the colours of the lower screen"},"7C":{"name":"FLAGS3","desc":"bit 0 one of our commands is running, bit 1 CLEAR # or an auto-start program, bit 2 errors go to the user, bit 3 network, bit 4 LOAD or MOVE, bit 5 SAVE, bit 6 MERGE, bit 7 VERIFY"}}},"M":{"title":"Microdrive channel","size":"253h","equates":true,"desc":"Kept in front of the BASIC program. IX points to it in most Microdrive code. The map of sectors is somewhere else, in front of CHANS.","fields":{"18":{"name":"CHFLAG","desc":"Bit 0: open for writing"},"19":{"name":"CHDRIV","desc":"Drive"},"28":{"name":"HDFLAG","desc":"Bit 0 set: a header"},"29":{"name":"HDNUMB","desc":"Sector number"},"36":{"name":"HDCHK","desc":"Sum of the header"},"37":{"name":"PREAMBLE_2","size":12,"desc":"For the record"},"43":{"name":"RECFLG","desc":"Bit 0 clear: a record. Bit 1: the last one. Bit 2: not a PRINT file"},"44":{"name":"RECNUM","desc":"Record number"},"45":{"name":"RECLEN","size":2,"desc":"Bytes used in the buffer"},"47":{"name":"RECNAM","size":10,"desc":"File name"},"51":{"name":"DESCHK","desc":"Sum of the descriptor"},"52":{"name":"CHDATA","size":174,"desc":"The data: 512 bytes, then their sum at 0252h"},"00":{"name":"PAGING","size":4,"desc":"0008h twice: the output and input addresses the main ROM sees"},"04":{"name":"LETTER","desc":"\"M\". Bit 7 set: temporary"},"05":{"name":"OUT","size":2,"desc":"Output routine in this ROM"},"07":{"name":"IN","size":2,"desc":"Input routine in this ROM"},"09":{"name":"LENGTH","size":2,"desc":"Length of the record, 0253h"},"0B":{"name":"CHBYTE","size":2,"desc":"Position in the data buffer"},"0D":{"name":"CHREC","desc":"Record number"},"0E":{"name":"CHNAME","size":10,"desc":"File name"},"1A":{"name":"CHMAP","size":2,"desc":"Address of the map of sectors"},"1C":{"name":"PREAMBLE_1","size":12,"desc":"For the header"},"2A":{"name":"HDUNUSED","size":2,"desc":"Not used"},"2C":{"name":"HDNAME","size":10,"desc":"Name of the cartridge"}}},"N":{"title":"Network channel","size":"114h","equates":true,"desc":"Kept in front of the BASIC program, with a buffer for one block.","fields":{"10":{"name":"NCOBL","desc":"Bytes waiting to be sent"},"11":{"name":"NCDCS","desc":"Sum of the data"},"12":{"name":"NCHCS","desc":"Sum of the header"},"13":{"name":"NCCUR","desc":"Position of the last byte read"},"14":{"name":"NCIBL","desc":"Bytes received"},"15":{"name":"NCB","size":255,"desc":"The data"},"00":{"name":"PAGING","size":4,"desc":"0008h twice"},"04":{"name":"LETTER","desc":"\"N\". Bit 7 set: temporary"},"05":{"name":"OUT","size":2,"desc":"Output routine in this ROM"},"07":{"name":"IN","size":2,"desc":"Input routine in this ROM"},"09":{"name":"LENGTH","size":2,"desc":"Length of the record, 0114h"},"0B":{"name":"NCIRIS","desc":"The other station, 0 for everyone"},"0C":{"name":"NCSELF","desc":"This station"},"0D":{"name":"NCNUMB","size":2,"desc":"Block number"},"0F":{"name":"NCTYPE","desc":"1 for the last block"}}}},"bugSources":{"pennell":{"title":"Andrew Pennell, ZX Microdrive (REDE, Barcelona, 1984), Spanish edition of Master Your ZX Microdrive, Appendix C","url":"https://archive.org/details/zx-microdrive"},"collier":{"title":"Ian Collier, Changes and additions to the Interface 1 ROM (undated)","url":"https://spectrumcomputing.co.uk/zxdb/sinclair/entries/1001157/IMCI1ROM(EN).txt"},"wearmouth":{"title":"Geoff Wearmouth, Interface 1 edition 2 disassembly (2004)","url":"https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%2048K/Sinclair-Interface-1-v2.asm"},"hill":{"title":"Martyn Hill, Networking the QL and ZX Spectrum, Part 1, v2.1 (January 2025)","url":"https://www.specnext.com/wp-content/uploads/2025/05/Networking-the-QL-and-ZX-Spectrum-Part-1-v2.1-Jan-2025.pdf"}},"bugs":[{"id":"load-error-loses-map","severity":"high","title":"A failed VERIFY or LOAD makes the next PRINT # overwrite other files","at":["10CB","19AE","1A55","1A80"],"problem":"LV_MCH borrows the 32-byte map of the drive's sectors to tick off records. It moves the map to the stack and clears it, and RE_MAP puts it back at the end. If the comparison fails, the file has a bad sector or BREAK is pressed, the end is never reached. That does no harm if the map was made for this command only. But all channels on one drive share one map, so a file that is open for writing is left with a map in which every sector is free.","effect":"With a file open for writing, a VERIFY, LOAD or MERGE from the same cartridge that fails or is stopped leads to the loss of other files on it as soon as more is printed. No error is shown. Edition 1 does the same.","evidence":"Four files on a cartridge, and a fifth open as stream 4. After VERIFY failed, 300 more lines were printed to stream 4 and it was closed with \"0 OK\". One of the four files had lost records. BREAK during a LOAD did the same. With the patch all files were good.","fix":"Give LOAD, VERIFY and MERGE a map of their own: do not look for a shared one, and let DEL_M_BUF remove a map when no other channel has the same map, instead of the same drive. This needs 32 more bytes while they run.","patch":[{"addr":"10CB","bytes":"CD D6 14 00 00 00 00 00"},{"addr":"14D6","bytes":"3A B6 5C E6 D0 28 06 3A E6 5C FE 04 D8 D9 DD 6E 1A DD 66 1B D9 C9"},{"addr":"11E0","bytes":"DD 7E 1A BD"}],"tested":true,"prior":{"status":"none"}},{"id":"open-saved-file","severity":"high","title":"OPEN # on a SAVEd file leaves a channel that nothing can close","at":["1AE9","1AFD"],"problem":"OP_M_STRM takes the \"temporary\" mark off the new channel first and only then looks at the kind of file. If it was made by SAVE, the command stops with \"Wrong file type\", but the channel is now permanent and no stream leads to it.","effect":"Each try costs 595 bytes, and 32 for the map, that neither CLOSE # nor CLEAR # can give back. Worse, the channel keeps the drive's map alive. Every later command on that drive takes the old map for the right one, even if the cartridge has been changed, and a SAVE can then write over files on the new cartridge.","evidence":"OPEN #4 on a SAVEd file, CLEAR #, then a different cartridge and a SAVE of 3000 bytes: it reported \"0 OK\" and two of the seven files on the second cartridge were damaged. With the patch no channel was left, and all files were good. Edition 1 leaves the channel too, though the files survived there in this test.","fix":"Test the kind of file first, then take off the mark. It fits in the same space.","prior":{"status":"partly","by":"Ian Collier","text":"Collier says that a file of the wrong type leaves its channel in memory. We found no mention that it can damage files on the next cartridge.","sources":["collier"]},"patch":[{"addr":"1AE9","bytes":"AF CD 32 15 DD CB 18 46 20 08 DD CB 43 56 28 02 E7 16 DD CB 04 BE"}],"tested":true},{"id":"network-byte-cd","severity":"high","title":"The network crashes on certain data","at":["0DCE","098C","0A63","0939"],"problem":"LOAD, VERIFY and MERGE use the same code for all devices, and look for \"M\" with bit 7 set, CDh, at IX+4 to see if a Microdrive is in use. NCHAN_IN moves IX into its buffer to fetch the byte and leaves it there. So after a network load IX+4 is no longer the letter, but the data byte 17 places before the last one read.","effect":"If that byte happens to be CDh, which is the code for CALL, the receiver closes a Microdrive channel that does not exist, and memory is moved about at random.","evidence":"300 bytes of CODE were sent from one machine to another, and arrived. With byte 283 changed to CDh, they arrived in memory and then the receiver crashed. With the patch both went through.","fix":"Bring IX back before NCHAN_IN returns.","prior":{"status":"partly","by":"Andrew Pennell","text":"Pennell's book has the same fault in SAVE *\"n\" on edition 1, where byte 205 in one place crashes it, and counts it among those corrected in the new ROM. We found no mention of LOAD, which still fails.","sources":["pennell"]},"patch":[{"addr":"0DCE","bytes":"C3 FB 16"},{"addr":"16FB","bytes":"DD E5 DD 19 DD 7E 14 DD E1 37 C9"}],"tested":true},{"id":"network-repeat-block","severity":"high","title":"One lost acknowledgement stops a network transfer for good","at":["0EF0","0EF7"],"problem":"When an answer is lost, the sender repeats the block. TEST_BLKN is there to spot this: the number received is one less than the number expected, which leaves FFFFh in HL. It should be turned into 0 with INC HL. The code has DEC HL, so the test never succeeds and the block is ignored without an answer. The next lines also have a mistake. DEC does not change carry, so the JR NC after it does not show whether the high byte needs correcting.","effect":"Both machines go on for ever, one sending and one ignoring, until somebody presses BREAK. Edition 1 does the same.","evidence":"With one acknowledgement suppressed in a transfer of 600 bytes, both machines were still going after 20 seconds. With the patch the block was acknowledged a second time, and the code arrived whole.","fix":"INC HL, and keep the expected number in DE to put it back afterwards. It fits in the same space.","prior":{"status":"published","by":"Martyn Hill","text":"Hill describes the repeated block that is not recognised, and the endless loop. Geoff Wearmouth marks the JR NC after DEC as a mistake. We found no mention of the DEC HL that causes the loop.","sources":["hill","wearmouth"]},"patch":[{"addr":"0EF0","bytes":"23 7C B5 C0 D5 CD 02 0F D1 DD 73 0D DD 72 0E"}],"tested":true},{"id":"load-code-old-address","severity":"high","title":"LOAD * CODE without an address can load over its own channel","at":["095A"],"problem":"The channel for the command is put in front of the program, so everything in BASIC's area moves up while it exists. An address typed after CODE is corrected for that. The address in the file's header, used when none is typed, is not.","effect":"Machine code in a REM line, saved with its address and loaded back without one, lands 595 or 627 bytes too low, on top of the channel that is loading it. The machine crashes. Code above RAMTOP is not affected.","evidence":"Forty bytes in a REM were saved with SAVE *\"m\";1;\"mc\" CODE 23830,40 and loaded back with LOAD *\"m\";1;\"mc\" CODE. The machine locked up. With the address typed in, it worked. With the patch both did, and so did the network.","fix":"Work out how far the program has moved while the file was being found, and correct the header's address by that much.","patch":[{"addr":"08CC","bytes":"CD F5 14"},{"addr":"095A","bytes":"CD 18 15"},{"addr":"14F5","bytes":"2A 53 5C E5 CD 71 19 D1 2A 53 5C B7 ED 52 44 4D EB ED 5B E9 5C CD 9D 1A 2A E4 5C 7C B5 C0 ED 53 E4 5C C9 2A E9 5C FD CB 7C 5E C8 D5 01 14 01 EB 2A 51 5C CD 9D 1A EB D1 C9"}],"tested":true,"prior":{"status":"none"}},{"id":"network-code-address","severity":"high","title":"CODE in BASIC's area goes wrong over the network","at":["0866","094E"],"problem":"The network channel moves the program up by 276 bytes. SAVE and LOAD add this for programs and arrays, but not for CODE, as if code were always outside BASIC's area.","effect":"SAVE *\"n\" CODE from a REM line sends the wrong bytes, taken from the channel itself. LOAD *\"n\" CODE into one overwrites the channel and hangs.","evidence":"Forty letters in a REM were sent. What arrived was 40 bytes from inside the channel record, with \"0 OK\". The other way round, the receiver never finished. With the patch both worked.","fix":"Use TST_PLACE, which corrects any address that has moved and leaves the others alone.","patch":[{"addr":"085D","bytes":"CD 1B 15 18 0C"},{"addr":"0945","bytes":"CD 1B 15 18 0C"},{"addr":"151B","bytes":"FD CB 7C 5E C8 D5 01 14 01 EB 2A 51 5C CD 9D 1A EB D1 C9"}],"tested":true,"prior":{"status":"none"}},{"id":"break-in-close","severity":"high","title":"BREAK in CLOSE # of a network channel wrecks the other streams","at":["1741","17E0"],"problem":"CLOSE marks the channel as temporary before it sends the last block. If BREAK is pressed then, RCL_T_CH removes the channel. For a Microdrive channel it also corrects the streams that lead to later channels, but for a network channel it does not.","effect":"Streams opened after the network one now lead 276 bytes too far, to whatever is there, and the next PRINT # to them can crash. It is easy to get here, because CLOSE # waits for ever if the other station is not listening. Edition 1 does not mark the channel, so BREAK there leaves the channel in memory until NEW instead.","evidence":"Stream 4 to the network with nobody there, stream 5 to \"t\". CLOSE #4, BREAK, PRINT #5: the machine reset. With the patch the text came out of the RS232 port.","fix":"Remove the channel in the same way as DEL_M_BUF does, with a call to REST_STRM.","patch":[{"addr":"17E0","bytes":"C3 DF 06"},{"addr":"06DF","bytes":"DD 4E 09 DD 46 0A C5 DD E5 E1 D7 E8 19 DD E5 E1 ED 5B 4F 5C B7 ED 52 23 C1 CD 44 14 C3 B7 17"}],"tested":true,"prior":{"status":"none"}},{"id":"no-room-for-map","severity":"high","title":"Running out of memory for the sector map leads to a crash","at":["1102","1152"],"problem":"SET_T_MCH checks that there is room for the 595-byte record and 80 bytes for the stack. It then makes a map of 32 bytes too, which was not counted. If only that part fails, the main ROM reports \"Out of memory\" and the new channel stays, with nothing where the address of its map should be.","effect":"The next clearing-up removes the channel and then 32 bytes at a random address. For this to happen, free memory has to be within about 30 bytes of the limit.","evidence":"With free memory set to that size, LOAD * gave \"4 Out of memory\". After a CLEAR, an ordinary mistake in a line reset the machine. With the patch the check failed in time and nothing was left behind.","fix":"Ask for 32 bytes more in the check.","prior":{"status":"partly","by":"Ian Collier","text":"Collier says that removing a map that does not exist, after running out of memory, crashes the machine, and works round it. He does not say how the check comes to miss it.","sources":["collier"]},"patch":[{"addr":"1102","bytes":"01 70 00"}],"tested":true},{"id":"load-no-room-hangs","severity":"high","title":"A program that is too big for memory hangs the machine with the motor running","at":["09C8","097D"],"problem":"The size of a program is only known when its first record has been read, so the drive is running and interrupts are off. Not enough room makes the main ROM report \"Out of memory\", and that code starts with a HALT, which waits for an interrupt that cannot come.","effect":"LOAD * or MERGE * of something that does not fit stops everything. Only a reset helps, and the tape goes on turning until then.","evidence":"A program with a large array, saved and loaded back after CLEAR 28500: the processor stayed at 1304h in the main ROM. With the patch it reported \"4 Out of memory\" and the motor stopped.","fix":"Make the same check in this ROM first, and report the error with OUTMEM2, which also stops the motor.","prior":{"status":"published","by":"Andrew Pennell","text":"Pennell's book lists the crash with the motor running, for BASIC programs, and says the new ROM still has it. Ian Collier and Geoff Wearmouth both give the cause.","sources":["pennell","collier","wearmouth"]},"patch":[{"addr":"09C8","bytes":"CD D6 14"},{"addr":"097D","bytes":"CD EA 14"},{"addr":"14D6","bytes":"2A 65 5C 09 DA 9A 11 11 50 00 19 DA 9A 11 ED 72 D8 C3 9A 11 CD D6 14 D7 30 00 C9"}],"tested":true},{"id":"network-load-eof","severity":"medium","title":"LOAD *\"n\" loops for ever, deaf to BREAK, if the other end stops early","at":["0A76","08E7"],"problem":"NCHAN_IN answers in three ways: a byte, nothing yet, or end of file. The loops that read the header and the data only look at carry, so they take the end of the file as \"nothing yet\" and ask again. After the last block NCHAN_IN returns at once, without looking at the network or at BREAK.","effect":"If the other station sends something that is too short, such as a few lines from PRINT #, the receiver has to be reset.","evidence":"A station waiting with LOAD *\"n\";1 was sent two letters and a CLOSE #. It was still looping after BREAK had been held for a second. With the patch it said \"8 End of file\".","fix":"At the end of the file, report it.","patch":[{"addr":"08E4","bytes":"CD EC 14 00 00"},{"addr":"0A76","bytes":"CD EC 14 00 00"},{"addr":"14EC","bytes":"CD AF 0D D8 28 FA C3 82 0D"}],"tested":true,"prior":{"status":"none"}},{"id":"verify-shorter-file","severity":"medium","title":"VERIFY says OK when the program in memory is longer than the file","at":["0928"],"problem":"Only a file that is longer than what is in memory is rejected. If it is shorter, just the length of the file is compared. The main ROM allows a shorter file for CODE only.","effect":"Add lines to the end of a program, or give it new variables, and VERIFY * still says that the old copy is the same.","evidence":"A line was added after SAVE. VERIFY said \"0 OK\". With the patch it said \"Verification has failed\".","fix":"For anything but CODE, the lengths must be equal.","patch":[{"addr":"0928","bytes":"C3 D6 14"},{"addr":"14D6","bytes":"ED 52 DA 2C 09 CA 36 09 3A E6 5C FE 03 CA 36 09 C3 34 09"}],"tested":true,"prior":{"status":"none"}},{"id":"full-cartridge-kills-screen","severity":"medium","title":"A full cartridge can take the screen away until stream 2 is opened again","at":["1457","12F3"],"problem":"After OPEN #2 to a file, PRINT and LIST go to it. When the cartridge is full, WRITE_PRC removes the channel and REST_STRM marks its streams as closed. For streams 0 to 3 that is not a normal state: the main ROM's CLOSE # gives them their usual channels back.","effect":"After \"Microdrive full\", every PRINT gives \"O Invalid stream\". CLOSE #2 and CLEAR # do not help, because the stream already counts as closed.","evidence":"PRINT to a full cartridge by way of stream 2, then CLOSE #2 and PRINT: \"O Invalid stream\". With the patch the text was on the screen.","fix":"In REST_STRM, give streams 0 to 3 their usual values.","patch":[{"addr":"1457","bytes":"CD D6 14"},{"addr":"14D6","bytes":"11 00 00 FE 0D D8 1E 10 C8 1E 06 FE 0E C8 1E 01 C9"}],"tested":true,"prior":{"status":"none"}},{"id":"cat-free-space","severity":"medium","title":"CAT shows no free space if there are 50 files or more","at":["1CF0"],"problem":"The names are collected and the free sectors counted in the same trip round the tape. The list has room for 50 names, and when it is full the reading stops. Sectors that have not gone past by then are not counted.","effect":"The number under the list is too small, or 0, on a cartridge with 50 or more files. That CAT stops at 50 names is well known.","evidence":"A cartridge with 65K free: CAT showed 65 with 49 files and 0 with 50. With the patch it was right for 49, 50 and 60.","fix":"Go on to the end, without adding names.","patch":[{"addr":"1C8B","bytes":"CD D6 14 00"},{"addr":"1CF2","bytes":"00 00"},{"addr":"14D6","bytes":"DD 7E 0D FE 32 C8 DD 7E 47 B7 C9"}],"tested":true,"prior":{"status":"none"}},{"id":"save-one-sector-too-many","severity":"low","title":"SAVE * says \"Microdrive full\" when the file would just fit","at":["190B"],"problem":"The number of sectors is worked out as (length + 9) / 512 + 1. If the last sector is exactly full, that is one too many. LOAD uses 8 and is right.","effect":"It matters when a file needs every free sector and its length plus 9 divides by 512.","evidence":"With two sectors free, 1014 bytes could be saved and 1015 could not. With the patch 1015 could, and 1016 could not.","fix":"Add 8.","prior":{"status":"published","by":"Geoff Wearmouth","text":"A note in Wearmouth's listing says the sum should start from 8, not 9.","sources":["wearmouth"]},"patch":[{"addr":"190B","bytes":"21 08 00"}],"tested":true},{"id":"move-leaves-channel","severity":"low","title":"MOVE to or from RS232 loses 11 bytes each time","at":["17DC"],"problem":"RCL_T_CH removes temporary channels for \"M\" and \"N\" only. OP_STRM marks its \"t\" and \"b\" channels as temporary as well, and nothing removes them. In edition 2, BREAK during CLOSE # of a \"t\" channel leaves one in the same way.","effect":"Memory shrinks a little with each MOVE, until NEW. CLEAR # does not help.","evidence":"Three times MOVE \"m\";1;\"d\" TO \"t\" left three channels, 33 bytes. With the patch, none.","fix":"Remove any channel with bit 7 of its letter set, by the length in its record. This includes the patch for BREAK in CLOSE #.","prior":{"status":"published","by":"Ian Collier","text":"Collier lists it as one of the things his changed ROM puts right.","sources":["collier"]},"patch":[{"addr":"17DC","bytes":"E6 80 28 0B C3 DF 06"},{"addr":"06DF","bytes":"DD 4E 09 DD 46 0A C5 DD E5 E1 D7 E8 19 DD E5 E1 ED 5B 4F 5C B7 ED 52 23 C1 CD 44 14 C3 B7 17"}],"tested":true},{"id":"read-error-spoils-preamble","severity":"low","title":"Hook codes 28h, 29h and 33h spoil the buffer for writing","at":["1FD4"],"problem":"When a sector is damaged or belongs to a SAVEd file, CLR_BUFF wipes the buffer. It starts at the header, so the 12-byte preamble in front of the record goes too. Hook 2Ah writes that preamble to the tape.","effect":"A program that reads a bad sector and then writes to one from the same channel makes a sector that cannot be read at all, because the hardware does not find its start. Edition 1 is not affected.","evidence":"A sector was damaged, read with hook 28h, filled in and written with hook 2Ah. A new program could not read it. With the patch it could. This relies on our model of how the hardware treats a bad preamble.","fix":"Start clearing after the preamble.","patch":[{"addr":"1FD7","bytes":"11 43 00"},{"addr":"1FDE","bytes":"01 0E 02"}],"tested":true,"prior":{"status":"none"}},{"id":"tab-0-blank-line","severity":"low","title":"TAB 0 at the start of a line prints an empty line on \"t\"","at":["0CF4"],"problem":"TAB 0 is done as a new line, without asking if the printer is already in column 0.","effect":"PRINT #4;TAB 0;\"x\" gives an empty line first, unlike the screen. So does AT with column 0. Edition 1 ignored TAB altogether.","evidence":"The bytes sent for it were CR, LF, \"x\", CR, LF. With the patch the first two were gone, and \"abc\";TAB 0;\"x\" still used two lines.","fix":"Compare the column first, whatever it is.","patch":[{"addr":"0CF4","bytes":"3A B0 5C BA C8 7A B7 CA 74 0C D5 3E 20 CD 3A 0C D1 18 ED"}],"tested":true,"prior":{"status":"none"}},{"id":"control-eats-next","severity":"low","title":"CHR$ 24 to CHR$ 31 on \"t\" swallow the character after them","at":["0CB0"],"problem":"Codes 10h to 15h, the colours, have a number after them that must not be printed. The test has no upper limit, so 18h to 1Fh are treated in the same way.","effect":"PRINT #4;CHR$ 27;\"Ax\" prints just \"x\". Printer codes belong on the \"b\" channel, but the letter should not be lost. Edition 1 did not do it.","evidence":"CHR$ 27 and CHR$ 24 before \"Ax\" both gave \"x\". With the patch both gave \"Ax\".","fix":"Ignore 18h to 1Fh by themselves, like the codes below 10h.","patch":[{"addr":"0CB0","bytes":"C3 D6 14"},{"addr":"14D6","bytes":"FE 18 D0 11 D0 0C C3 B8 0C"}],"tested":true,"prior":{"status":"none"}},{"id":"first-hook-loses-stack","severity":"low","title":"The first use of the interface empties the calculator stack","at":["0204"],"problem":"CRT_VARS sets STKEND to STKBOT before it makes room. If the first use is in the middle of a sum, the numbers waiting there are gone.","effect":"PRINT 1000+USR 40000, where the machine code makes the first hook call since NEW, prints a wrong answer and stops with an error. At any later time it works.","evidence":"The routine returned 5, and the line printed 5 and \"C Nonsense in BASIC\". With the patch it printed 1005.","fix":"Leave out those two instructions. MAKE_ROOM corrects both addresses by itself.","patch":[{"addr":"0204","bytes":"00 00 00 00 00 00"}],"tested":true,"prior":{"status":"none"}}]}</script>
+<script id="ext" type="application/json">{"names":{},"callers":{}}</script>
+<script id="rom" type="text/plain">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</script>
+<script>
+const Z = (() => {
+// Table-free Z80 decoder. decode(mem, pc) -> {len, text, args, flow, target}
+//   text  : mnemonic with {0}/{1} placeholders where a number goes
+//   args  : [{kind:'word'|'byte'|'addr'|'rel'|'port', value}]
+//   flow  : 'next' | 'cond' | 'jump' | 'call' | 'ccall' | 'ret' | 'cret' | 'rst' | 'ind' | 'halt'
+const R = ['B', 'C', 'D', 'E', 'H', 'L', '(HL)', 'A'];
+const RP = ['BC', 'DE', 'HL', 'SP'];
+const RP2 = ['BC', 'DE', 'HL', 'AF'];
+const CC = ['NZ', 'Z', 'NC', 'C', 'PO', 'PE', 'P', 'M'];
+const ALU = ['ADD A,', 'ADC A,', 'SUB ', 'SBC A,', 'AND ', 'XOR ', 'OR ', 'CP '];
+const ROT = ['RLC', 'RRC', 'RL', 'RR', 'SLA', 'SRA', 'SLL', 'SRL'];
+const IM = ['0', '0', '1', '2', '0', '0', '1', '2'];
+const BLI = {
+  a0: 'LDI', a1: 'CPI', a2: 'INI', a3: 'OUTI', a8: 'LDD', a9: 'CPD', aa: 'IND', ab: 'OUTD',
+  b0: 'LDIR', b1: 'CPIR', b2: 'INIR', b3: 'OTIR', b8: 'LDDR', b9: 'CPDR', ba: 'INDR', bb: 'OTDR',
+};
+const s8 = (b) => (b < 128 ? b : b - 256);
+
+function decode(mem, pc0, runBase = 0) {
+  // runBase: added to file address to get the run-time address (relocated code)
+  let pc = pc0;
+  const rd = () => mem[pc++] ?? 0;
+  const args = [];
+  let flow = 'next', target = null;
+  const lit = (kind, value) => `{${args.push({ kind, value }) - 1}}`;
+  const byte = () => lit('byte', rd());
+  const word = (kind = 'word') => { const l = rd(); return lit(kind, l | (rd() << 8)); };
+  const rel = () => { const d = s8(rd()); target = (pc + runBase + d) & 0xffff; return lit('rel', target); };
+  const done = (text) => ({ len: pc - pc0, text, args, flow, target });
+
+  let ix = null, op = rd();
+  while (op === 0xdd || op === 0xfd) {
+    const n = mem[pc];
+    if (n === 0xdd || n === 0xfd || n === 0xed) return done('NONI'); // wasted prefix
+    ix = op === 0xdd ? 'IX' : 'IY'; op = rd();
+  }
+  const disp = () => { const d = s8(rd()); return `(${ix}${d < 0 ? '-' : '+'}${lit('disp', Math.abs(d))})`; };
+
+  if (op === 0xcb) {
+    const m = ix ? disp() : null;
+    const c = rd(), x = c >> 6, y = (c >> 3) & 7, z = c & 7;
+    const r = m ? (z === 6 || x === 1 ? m : `${m},${R[z]}`) : R[z];
+    return done(x === 0 ? `${ROT[y]} ${r}` : `${['', 'BIT', 'RES', 'SET'][x]} ${y},${r}`);
+  }
+  if (op === 0xed) {
+    const c = rd(), x = c >> 6, y = (c >> 3) & 7, z = c & 7, p = y >> 1, q = y & 1;
+    if (x === 1) {
+      if (z === 0) return done(y === 6 ? 'IN F,(C)' : `IN ${R[y]},(C)`);
+      if (z === 1) return done(y === 6 ? 'OUT (C),0' : `OUT (C),${R[y]}`);
+      if (z === 2) return done(`${q ? 'ADC' : 'SBC'} HL,${RP[p]}`);
+      if (z === 3) return done(q ? `LD ${RP[p]},(${word('addr')})` : `LD (${word('addr')}),${RP[p]}`);
+      if (z === 4) return done('NEG');
+      if (z === 5) { flow = 'ret'; return done(y === 1 ? 'RETI' : 'RETN'); }
+      if (z === 6) return done(`IM ${IM[y]}`);
+      return done(['LD I,A', 'LD R,A', 'LD A,I', 'LD A,R', 'RRD', 'RLD', 'NOP', 'NOP'][y]);
+    }
+    const b = BLI[c.toString(16)];
+    return done(b ?? 'DB_ED');
+  }
+  const x = op >> 6, y = (op >> 3) & 7, z = op & 7, p = y >> 1, q = y & 1;
+  const usesM = ix && ((x === 0 && y === 6 && z >= 4 && z <= 6) || (x === 1 && op !== 0x76 && (y === 6 || z === 6)) || (x === 2 && z === 6));
+  const m = usesM ? disp() : null;
+  const r = (i) => (i === 6 ? m ?? '(HL)' : ix && !m && (i === 4 || i === 5) ? `${ix}${i === 4 ? 'H' : 'L'}` : R[i]);
+  const rp = (i) => (i === 2 && ix ? ix : RP[i]);
+  const H = ix ?? 'HL';
+  if (x === 0) {
+    switch (z) {
+      case 0:
+        if (y === 0) return done('NOP');
+        if (y === 1) return done("EX AF,AF'");
+        if (y === 2) { const t = rel(); flow = 'cond'; return done(`DJNZ ${t}`); }
+        if (y === 3) { const t = rel(); flow = 'jump'; return done(`JR ${t}`); }
+        { const t = rel(); flow = 'cond'; return done(`JR ${CC[y - 4]},${t}`); }
+      case 1: return done(q ? `ADD ${H},${rp(p)}` : `LD ${rp(p)},${word()}`);
+      case 2:
+        switch (y) {
+          case 0: return done('LD (BC),A');
+          case 1: return done('LD A,(BC)');
+          case 2: return done('LD (DE),A');
+          case 3: return done('LD A,(DE)');
+          case 4: return done(`LD (${word('addr')}),${H}`);
+          case 5: return done(`LD ${H},(${word('addr')})`);
+          case 6: return done(`LD (${word('addr')}),A`);
+          default: return done(`LD A,(${word('addr')})`);
+        }
+      case 3: return done(`${q ? 'DEC' : 'INC'} ${rp(p)}`);
+      case 4: return done(`INC ${r(y)}`);
+      case 5: return done(`DEC ${r(y)}`);
+      case 6: return done(`LD ${r(y)},${byte()}`);
+      default: return done(['RLCA', 'RRCA', 'RLA', 'RRA', 'DAA', 'CPL', 'SCF', 'CCF'][y]);
+    }
+  }
+  if (x === 1) { if (op === 0x76) { flow = 'halt'; flow = 'next'; return done('HALT'); } return done(`LD ${r(y)},${r(z)}`); }
+  if (x === 2) return done(`${ALU[y]}${r(z)}`);
+  switch (z) {
+    case 0: flow = 'cret'; return done(`RET ${CC[y]}`);
+    case 1:
+      if (!q) return done(`POP ${p === 2 && ix ? ix : RP2[p]}`);
+      if (p === 0) { flow = 'ret'; return done('RET'); }
+      if (p === 1) return done('EXX');
+      if (p === 2) { flow = 'ind'; return done(`JP (${H})`); }
+      return done(`LD SP,${H}`);
+    case 2: { const t = word('addr'); target = args[0].value; flow = 'cond'; return done(`JP ${CC[y]},${t}`); }
+    case 3:
+      if (y === 0) { const t = word('addr'); target = args[0].value; flow = 'jump'; return done(`JP ${t}`); }
+      if (y === 2) return done(`OUT (${lit('port', rd())}),A`);
+      if (y === 3) return done(`IN A,(${lit('port', rd())})`);
+      if (y === 4) return done(`EX (SP),${H}`);
+      return done(['', '', '', '', '', 'EX DE,HL', 'DI', 'EI'][y]);
+    case 4: { const t = word('addr'); target = args[0].value; flow = 'ccall'; return done(`CALL ${CC[y]},${t}`); }
+    case 5:
+      if (!q) return done(`PUSH ${p === 2 && ix ? ix : RP2[p]}`);
+      { const t = word('addr'); target = args[0].value; flow = 'call'; return done(`CALL ${t}`); }
+    case 6: return done(`${ALU[y]}${byte()}`);
+    default: flow = 'rst'; target = y * 8; return done(`RST ${lit('rst', y * 8)}`);
+  }
+}
+
+// Turns a ROM image plus its annotation file into a list of rows. Used unchanged by
+// tools/build.mjs (to write the .asm) and by the HTML viewer (to draw the page).
+
+
+const hex = (n, w = 4) => n.toString(16).toUpperCase().padStart(w, '0');
+const num = (n) => {
+  if (n < 10) return String(n);
+  const h = hex(n, n > 255 ? 4 : 2);
+  return (/^[A-F]/.test(h) ? '0' : '') + h + 'h';
+};
+const A = (s) => parseInt(s, 16);
+const word = (m, o) => m[o] | (m[o + 1] << 8);
+
+// The calculator in ROM 3 is driven by bytes placed after RST 28h. These are its operations.
+const CALC = `JUMP_TRUE EXCHANGE DELETE SUBTRACT MULTIPLY DIVISION TO_POWER OR NO_AND_NO NO_L_EQL NO_GR_EQL NOS_NEQL
+  NO_GRTR NO_LESS NOS_EQL ADDITION STR_AND_NO STR_L_EQL STR_GR_EQL STRS_NEQL STR_GRTR STR_LESS STRS_EQL STRS_ADD VAL_S USR_S
+  READ_IN NEGATE CODE VAL LEN SIN COS TAN ASN ACS ATN LN EXP INT SQR SGN ABS PEEK IN USR_NO STR_S CHR_S NOT DUPLICATE
+  N_MOD_M JUMP STK_DATA DEC_JR_NZ LESS_0 GREATER_0 END_CALC GET_ARGT TRUNCATE FP_CALC_2 E_TO_FP RE_STACK`.trim().split(/\s+/);
+const CALC_SETS = { 0x80: ['SERIES', 0x1f], 0xa0: ['STK', 0x1f], 0xc0: ['ST_MEM', 0x1f], 0xe0: ['GET_MEM', 0x1f] };
+const CALC_CONST = ['0', '1', '0.5', 'PI/2', '10'];
+// A packed number: exponent and length in the first byte, then one to four bytes of mantissa.
+const packedNumber = (rom, o) => {
+  const short = rom[o] & 0x3f, head = short ? 1 : 2, exp = (short || rom[o + 1]) + 0x50 & 0xff, n = (rom[o] >> 6) + 1;
+  const m = [0, 1, 2, 3].map((i) => (i < n ? rom[o + head + i] : 0));
+  const len = head + n;
+  if (!exp) return { len, value: m[0] === 0 || m[0] === 0xff ? (m[1] | m[2] << 8) - (m[0] ? 65536 : 0) : 0 };
+  const frac = ((m[0] | 0x80) * 2 ** 24 + m[1] * 65536 + m[2] * 256 + m[3]) / 2 ** 32;
+  return { len, value: (m[0] & 0x80 ? -1 : 1) * frac * 2 ** (exp - 128) };
+};
+
+// `ext` holds the names in the other ROMs of the set: { 'plus3-41-3': { '0D6E': ['CLS_LOWER', 'title'] } }
+function buildListing(rom, meta, ext = {}) {
+  const warnings = [];
+  const warn = (addr, msg) => warnings.push(`${hex(addr)}: ${msg}`);
+
+  // --- relocated blocks: everything is keyed by run-time address, bytes by ROM offset
+  const relocs = (meta.relocations ?? []).map((r) => ({ from: A(r.start), to: A(r.end), org: A(r.org) }));
+  const relocAt = (off) => relocs.find((r) => off >= r.from && off <= r.to);
+  const toRun = (off) => { const r = relocAt(off); return r ? off - r.from + r.org : off; };
+  const toOff = (run) => {
+    for (const r of relocs) if (run >= r.org && run <= r.org + r.to - r.from) return run - r.org + r.from;
+    return run < rom.length ? run : null;
+  };
+
+  // --- names
+  const names = new Map();   // address -> {name, kind}
+  const byName = new Map();
+  const addName = (addr, name, kind) => {
+    if (!name) return;
+    if (byName.has(name)) warn(addr, `duplicate name ${name}`);
+    if (names.has(addr)) warn(addr, `two names, ${names.get(addr).name} and ${name}`);
+    names.set(addr, { name, kind }); byName.set(name, addr);
+  };
+  const regions = (meta.regions ?? []).map((r) => ({ ...r, start: A(r.start), end: A(r.end) }));
+  for (const [a, r] of Object.entries(meta.routines)) addName(A(a), r.name, 'routine');
+  for (const [a, n] of Object.entries(meta.labels ?? {})) addName(A(a), n, 'label');
+  for (const r of regions) addName(r.start, r.name, 'data');
+
+  const symbols = Object.entries(meta.symbols ?? {})
+    .map(([a, s]) => ({ addr: A(a), size: 1, ...s })).sort((x, y) => x.addr - y.addr);
+  for (const s of symbols) { if (byName.has(s.name)) warn(s.addr, `duplicate name ${s.name}`); byName.set(s.name, s.addr); }
+  const symbolAt = (a) => {
+    let best = null;
+    for (const s of symbols) if (a >= s.addr && a < s.addr + s.size && (!best || s.size <= best.size)) best = s;
+    return best;
+  };
+
+  const structs = meta.structs ?? {};
+  const fields = {};
+  for (const [name, st] of Object.entries(structs)) {
+    fields[name] = Object.entries(st.fields).map(([o, f]) => ({ off: A(o), size: 1, ...f }))
+      .sort((x, y) => x.off - y.off); // JS puts keys like "10" before "00"
+  }
+  const fieldAt = (name, off) => fields[name]?.find((f) => off >= f.off && off < f.off + f.size);
+  const indexRules = (meta.indexRegs ?? []).map((r) => ({ ...r, start: A(r.start), end: A(r.end) }));
+
+  const operands = meta.operands ?? {};
+  const errorNames = meta.errorNames ?? {};
+  const calcStarts = new Set((meta.calcAt ?? []).map(A));
+  const extUsed = new Map(); // name -> {addr, title, space}, for the EQUs in the .asm
+  const extRefs = [];        // {rom, addr, from}: calls into other ROMs
+  const inline = Object.fromEntries(Object.entries(meta.inlineCalls ?? {}).map(([k, v]) => [A(k), v]));
+  const literalBelow = A(meta.literalBelow ?? '0');
+
+  // --- operand formatting: returns tokens {s} or {s, ref, kind}
+  const xrefs = new Map();   // target -> [{from, type}]
+  const addRef = (target, from, type) => {
+    if (!xrefs.has(target)) xrefs.set(target, []);
+    const l = xrefs.get(target);
+    if (!l.some((x) => x.from === from && x.type === type)) l.push({ from, type });
+  };
+  const nameFor = (v, code) => {
+    const n = names.get(v);
+    if (n) return { s: n.name, ref: v, kind: n.kind };
+    if (toOff(v) !== null) {
+      const reg = regions.find((r) => r.name && v > r.start && v <= r.end);
+      if (reg && !code) return { s: `${reg.name}+${num(v - reg.start)}`, ref: reg.start, kind: 'data' };
+    }
+    const s = symbolAt(v);
+    if (s) return { s: s.addr === v ? s.name : `${s.name}+${num(v - s.addr)}`, ref: s.addr, kind: s.kind === 'port' ? 'port' : 'ram' };
+    return null;
+  };
+  const operand = (a, addr, last) => {
+    const over = last ? operands[hex(addr)] : null;
+    if (over && a.kind !== 'disp') {
+      const base = over.match(/[A-Z_][A-Z0-9_]*/)?.[0];
+      const t = byName.get(base);
+      if (!base) return { s: over };
+      return { s: over, ref: t, kind: t === undefined ? 'field' : (names.get(t)?.kind ?? 'ram') };
+    }
+    if (a.kind === 'addr' || a.kind === 'rel') return nameFor(a.value, a.kind === 'rel') ?? { s: num(a.value) };
+    if (a.kind === 'word') return (a.value >= literalBelow && nameFor(a.value)) || { s: num(a.value) };
+    return { s: num(a.value) };
+  };
+
+  // --- walk the image
+  const rows = [];
+  // Some byte sequences are odd encodings that an assembler would write differently
+  // (usually data that is not marked as such yet). Those are shown as plain bytes.
+  const ED_ODD = new Set([0x4c, 0x54, 0x5c, 0x64, 0x6c, 0x74, 0x7c, 0x55, 0x5d, 0x65, 0x6d, 0x75, 0x7d, 0x4e, 0x66, 0x6e, 0x76, 0x7e, 0x77, 0x7f, 0x63, 0x6b]);
+  const odd = (off, d) => {
+    const [a, b, , c] = rom.subarray(off, off + 4);
+    if (d.text === 'NONI' || d.text === 'DB_ED' || off + d.len > rom.length) return true;
+    if (a === 0xed) return ED_ODD.has(b);
+    if (a !== 0xdd && a !== 0xfd) return false;
+    return b === 0xcb ? (c & 7) !== 6 : !/I[XY]/.test(d.text);
+  };
+  const decodeAt = (off) => {
+    const run = toRun(off), d = decode(rom, off, run - off);
+    if (!odd(off, d)) return { run, d };
+    const len = Math.min(d.len, rom.length - off);
+    return { run, d: { len, flow: 'next', target: null, args: [], text: 'DB ' + [...rom.subarray(off, off + len)].map(num).join(',') } };
+  };
+  const regionByOff = new Map(regions.map((r) => [toOff(r.start), { ...r, offEnd: toOff(r.end) }]));
+
+  const dataRows = (r, off0) => {
+    const base = r.start;
+    const push = (off, len, toks, extra) => rows.push({
+      addr: base + (off - off0), off, len, kind: 'data', type: r.type, toks, ...extra });
+    const total = r.end - r.start + 1;
+    const slice = (o, n) => rom.subarray(o, o + n);
+    if (r.type === 'fill') {
+      const v = rom[off0];
+      if (!slice(off0, total).every((b) => b === v)) warn(base, 'fill region is not uniform');
+      push(off0, total, [{ s: 'DS ' }, { s: `${num(total)},${num(v)}` }], { fill: true });
+      return;
+    }
+    if (r.type === 'words') {
+      if (r.literal) { // numbers, not addresses
+        for (let i = 0, n = 2 * (r.width ?? 1); i < total; i += n) push(off0 + i, n, [{ s: 'DW ' }, { s: Array.from({ length: n / 2 }, (_, k) => num(word(rom, off0 + i + 2 * k))).join(',') }]);
+        return;
+      }
+      for (let i = 0; i < total; i += 2) {
+        const v = word(rom, off0 + i), n = nameFor(v);
+        if (n?.ref !== undefined) addRef(n.ref, base + i, 'data');
+        push(off0 + i, 2, [{ s: 'DW ' }, n ?? { s: num(v) }]);
+      }
+      return;
+    }
+    // text: runs of ASCII in quotes, everything else as numbers.
+    // ztext ends a line after 0; msg after FFh; hitext after a character with bit 7 set;
+    // text and bytes wrap by length.
+    const endOf = { ztext: 0, msg: 0xff }[r.type];
+    let i = 0;
+    while (i < total) {
+      let n = 0;
+      if (r.type === 'hitext') {
+        while (i + n < total && rom[off0 + i + n] < 0x80) n++;
+        n = Math.min(n + 1, total - i);
+      } else if (endOf !== undefined) {
+        while (i + n < total && rom[off0 + i + n] !== endOf) n++;
+        n = Math.min(n + 1, total - i);
+      } else n = Math.min(r.type === 'text' ? 32 : r.width ?? 8, total - i);
+      const toks = [{ s: 'DB ' }];
+      let run = '';
+      const flush = () => { if (run) { toks.push({ s: (toks.length > 1 ? ',' : '') + `"${run}"`, kind: 'str' }); run = ''; } };
+      for (const b of slice(off0 + i, n)) {
+        const low = b - 0x80;
+        if (r.type === 'hitext' && low >= 32 && low < 127 && low !== 34 && low !== 92) { flush(); toks.push({ s: (toks.length > 1 ? ',' : '') + `"${String.fromCharCode(low)}"+80h`, kind: 'str' }); }
+        else if (r.type !== 'bytes' && b >= 32 && b < 127 && b !== 34 && b !== 92) run += String.fromCharCode(b);
+        else { flush(); toks.push({ s: (toks.length > 1 ? ',' : '') + num(b) }); }
+      }
+      flush();
+      push(off0 + i, n, toks, r.show ? { show: r.show } : undefined);
+      i += n;
+    }
+  };
+
+  // the address after a call into another ROM; addresses in RAM use this file's own symbols
+  const extName = (inl, v, run) => {
+    if (v >= 0x4000) { const n = nameFor(v); if (n) { addRef(n.ref, run, 'call'); return n; } }
+    if (inl.rom) extRefs.push({ rom: inl.rom, addr: v, from: run });
+    const own = inl.names?.[hex(v)], far = ext[inl.rom]?.[hex(v)];
+    const name = own?.name ?? (far && `${inl.prefix ?? ''}${far[0]}`);
+    if (!name) { warn(run, `no name for ${inl.space} routine ${hex(v)}`); return { s: num(v), kind: 'ext', far: inl.rom && `${inl.rom}.html#${hex(v)}`, title: `${inl.space} ${hex(v)}h` }; }
+    extUsed.set(name, { addr: v, title: own?.desc ?? far[1] ?? '', space: inl.space });
+    return { s: name, kind: 'ext', far: far && `${inl.rom}.html#${hex(v)}`, title: `${inl.space} ${hex(v)}h: ${own?.desc ?? far[1] ?? ''}` };
+  };
+
+  // calculator bytes, one operation to a line, up to and including END_CALC
+  const calcRows = (o) => {
+    for (;;) {
+      const b = rom[o], run = toRun(o), set = CALC_SETS[b & 0xe0], push = (len, toks, x) => { rows.push({ addr: toRun(o), off: o, len, kind: 'calc', toks, ...x }); o += len; };
+      if (set && b >= 0x80) {
+        const n = b & set[1];
+        push(1, [{ s: 'DB ' }, { s: `CALC_${set[0]}+${num(n)}`, kind: 'calc' }], { auto: set[0] === 'STK' ? `push ${CALC_CONST[n]}` : set[0] === 'SERIES' ? `${n} terms follow` : null });
+        if (set[0] === 'SERIES') for (let i = 0; i < n; i++) { const p = packedNumber(rom, o); push(p.len, [{ s: 'DB ' + [...rom.subarray(o, o + p.len)].map(num).join(',') }], { auto: String(+p.value.toPrecision(10)) }); }
+      } else if (b === 0x34) {
+        const p = packedNumber(rom, o + 1);
+        push(p.len + 1, [{ s: 'DB ' }, { s: 'CALC_STK_DATA', kind: 'calc' }, { s: ',' + [...rom.subarray(o + 1, o + 1 + p.len)].map(num).join(',') }], { auto: `push ${+p.value.toPrecision(10)}` });
+      } else if (b === 0 || b === 0x33 || b === 0x35) {
+        const t = run + 1 + (rom[o + 1] << 24 >> 24), n = nameFor(t, true);
+        addRef(t, run, 'jump');
+        push(2, [{ s: 'DB ' }, { s: `CALC_${CALC[b]}`, kind: 'calc' }, { s: ',' }, n ?? { s: num(t) }, { s: '-$-1' }], { target: t });
+        if (b === 0x33) return o; // nothing falls through an unconditional jump
+      } else {
+        if (!CALC[b]) warn(run, `unknown calculator operation ${hex(b, 2)}`);
+        push(1, [{ s: 'DB ' }, CALC[b] ? { s: `CALC_${CALC[b]}`, kind: 'calc' } : { s: num(b) }]);
+        if (b === 0x38 || !CALC[b]) return o;
+      }
+    }
+  };
+
+  let off = 0;
+  while (off < rom.length) {
+    const reg = regionByOff.get(off);
+    if (reg) { dataRows(reg, off); off = reg.offEnd + 1; continue; }
+    if (calcStarts.has(toRun(off))) { off = calcRows(off); continue; }
+    const { run, d } = decodeAt(off);
+    const row = { addr: run, off, len: d.len, kind: 'code', flow: d.flow, toks: [] };
+    const immediates = d.args.filter((a) => a.kind !== 'disp').length;
+    let seen = 0;
+    for (const part of d.text.split(/(\{\d\})/)) {
+      const m = part.match(/^\{(\d)\}$/);
+      if (!m) { if (part) row.toks.push({ s: part }); continue; }
+      const a = d.args[+m[1]];
+      if (a.kind === 'disp') {
+        const rule = indexRules.find((r) => run >= r.start && run <= r.end && d.text.includes(r.reg));
+        const f = rule && fieldAt(rule.struct, a.value);
+        if (f && !d.text.includes('-{')) {
+          row.toks.push({ s: `${rule.struct}_${f.name}${a.value > f.off ? '+' + (a.value - f.off) : ''}`, kind: 'field', struct: rule.struct });
+        } else row.toks.push({ s: num(a.value) });
+        continue;
+      }
+      // an RST lands in whichever ROM is paged in at the time, so it is never a link
+      // unless the notes say this code only runs with its own ROM in place
+      const t = d.flow === 'rst' ? { s: num(a.value), ...(meta.rstLinks && names.has(a.value) ? { ref: a.value, kind: 'routine' } : {}) } : operand(a, run, ++seen === immediates);
+      if (t.kind === 'field') t.struct = t.s.split('_')[0];
+      row.toks.push(t);
+      if (t.ref !== undefined) {
+        const type = d.target !== null && a.value === d.target
+          ? (d.flow === 'call' || d.flow === 'ccall' ? 'call' : 'jump')
+          : a.kind === 'addr' ? (/^LD \(/.test(d.text) ? 'write' : 'read') : 'address';
+        addRef(t.ref, run, type);
+      }
+    }
+    if (d.target !== null && d.flow !== 'rst') row.target = d.target;
+    rows.push(row);
+    off += d.len;
+    const inl = (d.flow === 'call' || d.flow === 'rst') && inline[d.target];
+    if (inl?.type === 'calc') { off = calcRows(off); continue; }
+    if (inl?.type === 'error') {
+      const v = rom[off], n = errorNames[hex(v, 2)];
+      if (!n) warn(run, `no name for error code ${hex(v, 2)}`);
+      rows.push({ addr: run + d.len, off, len: 1, kind: 'inline', toks: [{ s: 'DB ' }, n ? { s: n.name, kind: 'str', title: n.text } : { s: num(v) }], comment: n?.text });
+      off += 1;
+    } else if (inl) {
+      const v = word(rom, off);
+      rows.push({ addr: run + d.len, off, len: 2, kind: 'inline', toks: [{ s: 'DW ' }, extName(inl, v, run)] });
+      off += 2;
+    }
+  }
+
+  // --- attach annotations
+  const at = new Map(rows.map((r) => [r.addr, r]));
+  const need = (a, what) => { const r = at.get(a); if (!r) warn(a, `${what} is not on a line start`); return r; };
+  for (const [a, n] of names) { const r = need(a, `label ${n.name}`); if (r) r.label = n.name; }
+  for (const [a, c] of Object.entries(meta.comments ?? {})) { const r = need(A(a), 'comment'); if (r) r.comment = c; }
+  for (const [a, x] of Object.entries(meta.routines)) { const r = need(A(a), 'routine'); if (r) { r.routine = x; if (x.api) r.comment ??= x.title; } }
+  for (const r0 of regions) { const r = at.get(r0.start); if (r) r.region = r0; }
+  for (const s of meta.sections ?? []) { const r = need(A(s.addr), 'section'); if (r) r.section = s; }
+  for (const b of meta.bugs ?? []) {
+    for (const a of b.at ?? []) { const r = need(A(a), `bug ${b.id}`); if (r) (r.bugs ??= []).push(b.id); }
+  }
+  for (const a of Object.keys(operands)) need(A(a), 'operand override');
+  for (const r of rows) {
+    if (r.kind === 'code' && r.target !== undefined && !at.has(r.target) && toOff(r.target) !== null) warn(r.addr, `jumps into the middle of ${hex(r.target)}`);
+    if ((r.kind === 'code' || r.kind === 'calc') && r.target !== undefined && ['code', 'calc'].includes(at.get(r.target)?.kind) && !names.has(r.target)) warn(r.addr, `target ${hex(r.target)} has no label`);
+  }
+  return { rows, at, names, byName, symbols, fields, xrefs, extUsed, extRefs, warnings, toOff, toRun };
+}
+
+// --- assembler source -------------------------------------------------------
+function toAsm(rom, meta, listing) {
+  const out = [];
+  const line = (s = '') => out.push(s);
+  const wrap = (text, width = 90) => {
+    const lines = []; let cur = '';
+    for (const w of text.split(/\s+/)) { if ((cur + ' ' + w).length > width) { lines.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w; }
+    if (cur) lines.push(cur);
+    return lines;
+  };
+  const note = (text, prefix = '; ') => wrap(text).forEach((l) => line(prefix + l));
+  const brief = (d) => { const s = d.replace(/\s+/g, ' '); return s.length <= 110 ? s : s.slice(0, 108).replace(/[\s,;:(]*\S*$/, '') + ' ...'; };
+  const equ = (n, v, d) => line(`${n.padEnd(20)} EQU ${num(v).padEnd(8)}${d ? '; ' + brief(d) : ''}`.trimEnd());
+
+  note(`${meta.rom.title}. Generated by tools/build.mjs from ${meta.rom.meta}; edit that file, not this one.`);
+  line('; Assemble with: sjasmplus --raw=out.rom ' + meta.rom.meta.replace('.json', '.asm'));
+  line();
+  line('; Structures');
+  for (const [name, st] of Object.entries(meta.structs ?? {})) {
+    if (!st.equates) continue;
+    line(`; ${st.title}`);
+    for (const f of listing.fields[name]) equ(`${name}_${f.name}`, f.off, f.desc);
+    line();
+  }
+  line('; RAM and ports');
+  for (const s of listing.symbols) equ(s.name, s.addr, s.desc);
+  line();
+  for (const space of new Set([...listing.extUsed.values()].map((x) => x.space))) {
+    line(`; Routines in ${space}`);
+    for (const [n, x] of [...listing.extUsed].filter(([, x]) => x.space === space).sort((a, b) => a[1].addr - b[1].addr)) equ(n, x.addr, x.title);
+    line();
+  }
+  if (meta.errorNames) { line('; Error codes'); for (const [a, n] of Object.entries(meta.errorNames)) equ(n.name, A(a), n.text); line(); }
+  if (listing.rows.some((r) => r.kind === 'calc')) {
+    line('; Calculator operations');
+    CALC.forEach((n, i) => equ(`CALC_${n}`, i));
+    for (const [v, [n]] of Object.entries(CALC_SETS)) equ(`CALC_${n}`, +v);
+    line();
+  }
+  line('        ORG 0');
+  const relocs = (meta.relocations ?? []).map((r) => ({ from: A(r.start), to: A(r.end), org: A(r.org) }));
+  const bugs = Object.fromEntries((meta.bugs ?? []).map((b) => [b.id, b]));
+  for (const r of listing.rows) {
+    const re = relocs.find((x) => x.from === r.off);
+    if (re) { line(); line(`        DISP ${num(re.org)}`); }
+    if (r.section) { line(); line('; ' + '='.repeat(88)); line('; ' + r.section.title); if (r.section.desc) note(r.section.desc); line('; ' + '='.repeat(88)); }
+    const head = r.routine ?? (r.region?.title ? r.region : null);
+    if (head && !head.api) {
+      line(); line('; ' + head.title);
+      for (const p of head.desc ?? []) note(p);
+      for (const p of head.in ?? []) note('In:  ' + p);
+      for (const p of head.out ?? []) note('Out: ' + p);
+    }
+    for (const id of r.bugs ?? []) {
+      const p = bugs[id].prior;
+      line(`; Bug ${id}: ${bugs[id].title}`);
+      if (p) line(`;   ${p.status === 'none' ? 'No earlier report found' : `${p.status === 'partly' ? 'Partly reported' : 'Reported'} earlier by ${p.by}`}`);
+    }
+    if (r.label) line(`${r.label}:`);
+    const text = r.toks.map((t) => t.s).join('');
+    const comment = r.comment ?? r.auto;
+    line(('        ' + text + (comment ? ' '.repeat(Math.max(1, 34 - text.length)) + '; ' + comment : '')).trimEnd());
+    if (relocs.some((x) => x.to === r.off + r.len - 1)) line('        ENT');
+  }
+  return out.join('\n') + '\n';
+}
+
+return { buildListing, hex, num };
+})();
+</script>
+<script>
+'use strict';
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hex = Z.hex, H = (s) => parseInt(s, 16);
+const rom = Uint8Array.from(atob($('#rom').textContent), (c) => c.charCodeAt(0));
+const EXT = JSON.parse($('#ext').textContent); // names in, and callers from, the other ROMs of the set
+const main = $('#main'), list = $('#list'), info = $('#info'), q = $('#q'), tip = $('#tip');
+let meta, L, blocks, owners, bugById, tab = 'code', here = null, current = null;
+const store = { get: (k) => { try { return localStorage.getItem('romview.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('romview.' + k, v); } catch {} } };
+
+// ---------------------------------------------------------------- helpers
+const rowText = (r) => r.toks.map((t) => t.s).join('');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// ports have keys of their own, as 1FFDh is also an address in the ROM
+const link = (addr, text, cls = '') => `<a class="r ${cls}" href="#${cls === 'port' ? 'port-' : ''}${hex(addr)}">${esc(text)}</a>`;
+const symKey = (s) => (s.kind === 'port' ? 'port-' : '') + hex(s.addr);
+const portAt = (a) => L.symbols.find((s) => s.kind === 'port' && s.addr === a);
+// names and addresses mentioned in prose become links
+const farLink = (rom, addr, text) => `<a class="r ext" href="${rom}.html#${addr}">${esc(text)}</a>`;
+const romShort = (id) => meta.romSet?.find((o) => o.id === id)?.short ?? id;
+let farByName; // 'ROM 3' -> name -> [rom, address]
+const prose = (s) => esc(s).replace(/\b(ROM [0-3])('s | routine )([A-Z][A-Z0-9_]{2,})\b|\b([A-Z][A-Z0-9_]{2,})\b|\b([0-9A-F]{4})h\b/g, (m, far, mid, fn, n, a) => {
+  if (far) { const t = farByName[far]?.[fn]; return t ? far + mid + farLink(t[0], t[1], fn) : m; }
+  if (n) { const v = L.byName.get(n); return v === undefined ? m : link(v, n, portAt(v)?.name === n ? 'port' : L.names.has(v) ? '' : 'ram'); }
+  return L.at.has(H(a)) ? link(H(a), m) : m;
+});
+const ownerOf = (addr) => {
+  const off = L.toOff(addr); if (off === null) return null;
+  let lo = 0, hi = owners.length - 1, best = null;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (owners[m].off <= off) { best = owners[m]; lo = m + 1; } else hi = m - 1; }
+  return best;
+};
+const symbolAt = (a) => L.symbols.find((s) => s.addr === a) ?? L.symbols.filter((s) => a >= s.addr && a < s.addr + s.size).sort((x, y) => x.size - y.size)[0];
+const titleAt = (a) => { const r = L.at.get(a); return r?.routine?.title ?? r?.region?.title ?? ''; };
+
+// ---------------------------------------------------------------- listing
+function rowHtml(r) {
+  const toks = r.toks.map((t) => {
+    if (t.kind === 'field') return `<a class="r field" href="#struct-${t.struct}.${esc(t.s.replace(/^[^_]*_/, '').replace(/\+.*/, ''))}">${esc(t.s)}</a>`;
+    if (t.ref !== undefined) return link(t.ref, t.s, { ram: 'ram', port: 'port', data: 'data' }[t.kind] ?? '');
+    if (t.kind === 'str') return `<span class="str">${esc(t.s)}</span>`;
+    if (t.kind === 'ext') return t.far ? `<a class="r ext" href="${t.far}" data-tip="${esc(t.title)}">${esc(t.s)}</a>` : `<span class="ext" title="${esc(t.title)}">${esc(t.s)}</span>`;
+    if (t.kind === 'calc') return `<span class="calc">${esc(t.s)}</span>`;
+    return esc(t.s);
+  }).join('');
+  const bytes = r.kind === 'data' ? '' : [...rom.subarray(r.off, r.off + r.len)].map((b) => hex(b, 2)).join(' ');
+  const flags = (r.bugs ?? []).map((id) => `<a class="flag" href="#bug-${id}">Bug: ${esc(bugById[id].title)}</a>`).join('');
+  const lab = r.label && !(r.routine && !r.routine.api) && !(r.region?.title) ? `<div class="lab">${esc(r.label)}</div>` : '';
+  const glyph = r.show === 'glyphs' ? `<svg class="glyph" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="${[...rom.subarray(r.off, r.off + 8)].map((b, y) => [0, 1, 2, 3, 4, 5, 6, 7].map((x) => (b >> (7 - x) & 1 ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/></svg>` : '';
+  const cls = ['row', r.kind === 'data' ? 'data' : '', r.kind === 'data' && r.comment ? 'dc' : '', r.bugs ? 'bugged' : ''].join(' ');
+  return `${flags}${lab}<div class="${cls}" id="a${hex(r.addr)}"><a class="ad" href="#${hex(r.addr)}">${hex(r.addr)}</a><span class="by">${bytes}</span><span class="op">${glyph}${toks}</span>${r.comment ? `<span class="cm">${prose(r.comment)}</span>` : r.auto ? `<span class="cm auto">${esc(r.auto)}</span>` : ''}</div>`;
+}
+function headHtml(r) {
+  const h = r.routine && !r.routine.api ? r.routine : r.region?.title ? r.region : null;
+  if (!h) return '';
+  const refs = (L.xrefs.get(r.addr)?.length ?? 0) + (EXT.callers[hex(r.addr)]?.length ?? 0);
+  const io = (k, t) => (h[k] ?? []).map((p, i) => `<dt>${i ? '' : t}</dt><dd>${prose(p)}</dd>`).join('');
+  return `<div class="hd"><h3>${esc(h.title)}</h3>${r.label ? `<a class="nm" href="#${hex(r.addr)}">${esc(r.label)}</a>` : ''}`
+    + (refs ? `<button class="cnt" data-info="${hex(r.addr)}">${plural(refs, 'reference')}</button>` : '')
+    + (h.desc ?? []).map((p) => `<p class="prose">${prose(p)}</p>`).join('')
+    + (h.in || h.out ? `<dl class="io">${io('in', 'Entry')}${io('out', 'Exit')}</dl>` : '') + '</div>';
+}
+function renderListing() {
+  blocks = [];
+  for (const r of L.rows) {
+    if (!blocks.length || r.section || (r.routine && !r.routine.api) || r.region?.title) blocks.push([]);
+    blocks.at(-1).push(r);
+  }
+  main.innerHTML = blocks.map((b) => {
+    const r = b[0], s = r.section;
+    const sec = s ? `<h2 class="sec" style="--c:var(--m-${s.colour ?? 'grey'})"><i></i>${esc(s.title)}</h2>${s.desc ? `<p class="prose secdesc">${prose(s.desc)}</p>` : ''}` : '';
+    const h = r.routine ?? r.region;
+    const est = b.length * 20 + (s ? 110 : 0) + (h ? 80 + 24 * ((h.desc?.length ?? 0) * 2 + (h.in?.length ?? 0) + (h.out?.length ?? 0)) : 0);
+    return `<section class="blk" data-a="${hex(r.addr)}" style="contain-intrinsic-size:auto ${est}px">${sec}${headHtml(r)}${b.map(rowHtml).join('')}</section>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------- sidebar
+const TABS = { code: 'Code', memory: 'Memory', reference: 'Reference', bugs: 'Bugs' };
+const item = (addr, name, title, on) => `<a class="item${on ? ' on' : ''}" href="#${addr}" data-k="${addr}"><code>${addr.replace('port-', '')}</code><span class="n">${esc(name)}</span>${title ? `<span class="t">${esc(title)}</span>` : ''}</a>`;
+const views = {
+  code() {
+    let out = '';
+    for (const r of L.rows) {
+      if (r.section) out += `<h3 style="--c:var(--m-${r.section.colour ?? 'grey'})"><i></i>${esc(r.section.title)}</h3>`;
+      if (r.routine) out += item(hex(r.addr), r.label, r.routine.api ? r.routine.title.replace(/^[^:]*: /, '').replace(/^./, (c) => c.toUpperCase()) : r.routine.title);
+      else if (r.region?.title && r.region.type !== 'fill') out += item(hex(r.addr), r.label ?? 'data', r.region.title);
+    }
+    return out;
+  },
+  memory() {
+    const groups = [['Ports', (s) => s.kind === 'port'], ['System variables', (s) => s.kind === 'sysvar'],
+      ['Workspace', (s) => !s.kind && !s.desc.startsWith('Self-test')], ['Self-test workspace', (s) => s.desc.startsWith('Self-test')]];
+    return groups.map(([t, f]) => { const g = L.symbols.filter(f); return g.length ? `<h3>${t}</h3>` + g.map((s) => item(symKey(s), s.name, s.desc)).join('') : ''; }).join('');
+  },
+  reference() {
+    const codes = (Object.keys(meta.errors ?? {}).length ? Object.entries(meta.errors) : Object.entries(meta.errorNames ?? {}).map(([k, e]) => [k, e.text])).sort((a, b) => parseInt(a[0], 16) - parseInt(b[0], 16));
+    const structs = Object.entries(meta.structs ?? {});
+    return (structs.length ? '<h3>Structures</h3>' : '') + structs.map(([k, s]) => `<a class="item" href="#struct-${k}" data-k="struct-${k}"><code>${k.length > 5 ? '' : k}</code><span class="t">${esc(s.title)}</span></a>`).join('')
+      + (codes.length ? '<h3>Error codes</h3>' : '') + codes.map(([n, t]) => `<div class="item" style="cursor:default"><code>${n}</code><span class="t">${esc(t)}</span></div>`).join('');
+  },
+  bugs() {
+    return ['high', 'medium', 'low'].map((sev) => {
+      const b = (meta.bugs ?? []).filter((x) => x.severity === sev);
+      return b.length ? `<h3>${{ high: 'Loses data, crashes or hangs', medium: 'Wrong result', low: 'Minor' }[sev]}</h3>` + b.map((x) => `<a class="item" href="#bug-${x.id}" data-k="bug-${x.id}"><code>${x.at[0]}</code><span class="t" style="color:var(--ink)">${esc(x.title)}</span>${x.prior?.status === 'none' ? '<span class="t">No earlier report found</span>' : ''}</a>`).join('') : '';
+    }).join('');
+  },
+};
+function showTab(t) {
+  tab = t; q.value = '';
+  $('#tabs').innerHTML = Object.entries(TABS).map(([k, n]) => `<button role="tab" id="tab-${k}" aria-selected="${k === t}" data-tab="${k}">${n}${k === 'bugs' ? ` ${(meta.bugs ?? []).length}` : ''}</button>`).join('');
+  list.innerHTML = views[t](); list.scrollTop = 0; markItem(); drawMap();
+}
+function markItem(scroll = true) {
+  const key = location.hash.startsWith('#bug-') || location.hash.startsWith('#struct-') ? location.hash.slice(1).split('.')[0] : null;
+  const codeKey = tab === 'code' && current ? hex(current.addr) : /^#[0-9A-F]{4}$/.test(location.hash) ? location.hash.slice(1) : key;
+  for (const e of $$('.item.on', list)) e.classList.remove('on');
+  const e = $(`[data-k="${tab === 'code' || !key ? codeKey : key}"]`, list);
+  if (!e) return;
+  e.classList.add('on');
+  if (scroll && !list.matches(':hover')) e.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------------------------------------------------------------- search
+let index;
+function buildIndex() {
+  index = [];
+  const add = (key, name, text, w) => index.push({ key, name, text, lc: (name + ' ' + text).toLowerCase(), nl: name.toLowerCase(), w });
+  for (const r of L.rows) {
+    const h = r.routine ?? r.region;
+    if (r.label) add(hex(r.addr), r.label, h?.title ?? '', r.routine ? 3 : 2);
+    if (r.section) add(hex(r.addr), r.section.title, 'Section', 2);
+    if (h?.desc) add(hex(r.addr), r.label ?? '', h.desc.join(' '), 1);
+    if (r.comment && !r.routine?.api) add(hex(r.addr), rowText(r), r.comment, 0);
+    else if (r.kind === 'data' && r.type !== 'fill' && /"/.test(rowText(r))) add(hex(r.addr), ownerOf(r.addr)?.label ?? 'data', rowText(r), 0);
+  }
+  for (const s of L.symbols) add(symKey(s), s.name, s.desc, 3);
+  for (const [k, s] of Object.entries(meta.structs ?? {})) for (const f of L.fields[k]) add(`struct-${k}.${f.name}`, `${k}_${f.name}`, f.desc, 2);
+  for (const b of meta.bugs ?? []) add('bug-' + b.id, 'Bug', b.title, 2);
+  for (const [id, names] of Object.entries(EXT.names)) for (const [a, [n, t]] of Object.entries(names)) if (t) index.push({ key: id + a, href: `${id}.html#${a}`, tag: romShort(id), name: n, text: t, lc: (n + ' ' + t).toLowerCase(), nl: n.toLowerCase(), w: 1 });
+}
+function search(s) {
+  s = s.trim().toLowerCase();
+  if (!s) return showTab(tab);
+  const words = s.split(/\s+/), res = [];
+  const m = s.match(/^\$?([0-9a-f]{1,4})h?$/);
+  for (const e of index) {
+    if (!words.every((w) => e.lc.includes(w))) continue;
+    res.push([e.w * 10 + (e.nl === s ? 100 : e.nl.startsWith(s) ? 40 : e.nl.includes(s) ? 20 : 0), e]);
+  }
+  res.sort((a, b) => b[0] - a[0]);
+  const seen = new Set(), top = res.map((r) => r[1]).filter((e) => !seen.has(e.key + e.name) && seen.add(e.key + e.name));
+  let out = '';
+  if (m) { const a = H(m[1]), t = nearest(a) ?? symbolAt(a)?.addr; if (t !== undefined && t !== null) out += item(hex(t), 'Go to ' + hex(t), titleAt(t) || (L.at.has(t) ? ownerOf(t)?.title : symbolAt(t)?.desc)); }
+  out += top.slice(0, 200).map((e) => { const h = /^(port-)?[0-9A-F]{4}$/.test(e.key); return `<a class="item" href="${e.href ?? '#' + e.key}" data-k="${e.key}"><code>${e.tag ?? (h ? e.key.replace('port-', '') : '')}</code><span class="n">${esc(e.name)}</span><span class="t">${esc(e.text.slice(0, 140))}</span></a>`; }).join('');
+  for (const b of $$('#tabs button')) b.setAttribute('aria-selected', 'false');
+  list.innerHTML = out ? (top.length > 200 ? `<div class="empty">Showing 200 of ${top.length}. Add a word to narrow it down.</div>` : '') + out
+    : `<div class="empty">Nothing matches “${esc(s)}”. Try part of a name, a word from a comment, or an address such as 0D0E.</div>`;
+  list.scrollTop = 0;
+}
+const nearest = (a) => { if (L.at.has(a)) return a; for (let i = 1; i < 64; i++) if (L.at.has(a - i)) return a - i; const o = ownerOf(a); return o ? o.addr : null; };
+
+// ---------------------------------------------------------------- details panel
+const refLine = (addr, extra = '') => { const o = ownerOf(addr), r = L.at.get(addr); return `<li>${link(addr, hex(addr))} <a class="r" href="#${hex(addr)}">${esc(o?.label ?? '')}</a>${extra ? ` <span>${extra}</span>` : ''}</li>`; };
+const KIND = { call: 'Called from', jump: 'Jumped to from', address: 'Address used in', read: 'Read by', write: 'Written by', data: 'Listed in' };
+const refsHtml = (addr) => {
+  const x = L.xrefs.get(addr) ?? [];
+  const far = EXT.callers[hex(addr)] ?? [];
+  return (far.length ? `<h3>Called from other ROMs</h3><ul>${far.map(([id, a, n]) => `<li>${farLink(id, a, `${romShort(id)} ${a}`)} ${farLink(id, a, n)}</li>`).join('')}</ul>` : '') + Object.entries(KIND).map(([k, t]) => { const g = x.filter((r) => r.type === k); return g.length ? `<h3>${t}</h3><ul>${g.map((r) => refLine(r.from)).join('')}</ul>` : ''; }).join('');
+};
+const bugLinks = (ids) => ids.length ? `<h3>${ids.length > 1 ? 'Bugs' : 'Bug'} here</h3>` + ids.map((id) => `<a class="flag" href="#bug-${id}">${esc(bugById[id].title)}</a>`).join('') : '';
+function codeInfo(o) {
+  const h = o.r.routine ?? o.r.region ?? {};
+  const body = L.rows.slice(o.i, owners[o.n + 1]?.i ?? L.rows.length);
+  const uses = new Map(), ports = new Map(), calls = new Map(), far = new Map();
+  for (const r of body) for (const t of r.toks) {
+    if (t.far) far.set(t.far, t);
+    if (t.ref === undefined || (t.ref >= o.addr && ownerOf(t.ref) === o)) continue;
+    (t.kind === 'port' ? ports : t.kind === 'ram' ? uses : calls).set(t.ref, t.s.replace(/[+-].*/, ''));
+  }
+  const li = (m) => '<ul>' + [...m].map(([a, n]) => `<li>${link(a, L.names.get(a)?.name ?? symbolAt(a)?.name ?? n, L.names.has(a) ? '' : 'ram')} <span>${esc(titleAt(a) || symbolAt(a)?.desc || '')}</span></li>`).join('') + '</ul>';
+  const portLi = '<ul>' + [...ports].map(([a, n]) => `<li>${link(a, n, 'port')} <span>${esc(portAt(a)?.desc ?? '')}</span></li>`).join('') + '</ul>';
+  const end = body.at(-1), size = end.off + end.len - o.off, bugs = [...new Set(body.flatMap((r) => r.bugs ?? []))];
+  return `<h2>${esc(h.title ?? o.label)}</h2><p class="sub">${o.r.label ? `<b>${esc(o.r.label)}</b><br>` : ''}${hex(o.addr)}h, ${plural(size, 'byte')}${o.addr !== o.off ? `, stored at ${hex(o.off)}h in the ROM` : ''}</p>`
+    + (h.impl ? `<p>${esc(titleAt(H(h.impl)))}</p><p>The code is at ${link(H(h.impl), L.names.get(H(h.impl)).name)}.</p>` : '')
+    + bugLinks(bugs) + refsHtml(o.addr)
+    + (calls.size ? `<h3>Uses</h3>${li(calls)}` : '') + (far.size ? `<h3>Uses in other ROMs</h3><ul>${[...far].map(([h, t]) => `<li><a class="r ext" href="${h}">${esc(t.s)}</a> <span>${esc(t.title.replace(/^[^:]*: ?/, ''))}</span></li>`).join('')}</ul>` : '')
+    + (uses.size ? `<h3>Memory</h3>${li(uses)}` : '') + (ports.size ? `<h3>Ports</h3>${portLi}` : '')
+    + (!L.xrefs.get(o.addr) && !EXT.callers[hex(o.addr)] && !h.api && o.r.kind === 'code' ? '<p class="sub">Nothing in this ROM refers to it directly.</p>' : '');
+}
+function symInfo(s) {
+  return `<h2 class="mono">${esc(s.name)}</h2><p class="sub">${s.kind === 'port' ? 'Port ' : ''}${hex(s.addr)}h${s.kind === 'port' ? '' : `, ${plural(s.size, 'byte')}`}</p><p>${prose(s.desc)}</p>` + (refsHtml(s.addr) || '<p class="sub">Not referred to directly.</p>');
+}
+function structInfo(k, field) {
+  const s = meta.structs[k];
+  return `<h2>${esc(s.title)}</h2><p class="sub">${esc(k)}, ${s.size} bytes</p><p>${prose(s.desc)}</p><table>`
+    + L.fields[k].map((f) => `<tr class="${f.name === field ? 'on' : ''}"><td>${hex(f.off, 2)}</td><td><b class="c" style="font:600 12.5px var(--code)">${f.name}</b><br>${prose(f.desc)}</td></tr>`).join('') + '</table>';
+}
+function bugInfo(b) {
+  const sec = (t, x) => x ? `<h3>${t}</h3><p style="margin-top:0">${prose(x)}</p>` : '';
+  const patch = b.patch ? '<h3>Tested patch</h3><pre>' + b.patch.map((p) => `${p.addr}: ${p.bytes}`).join('\n') + '</pre><p class="sub">The last byte of the ROM is a checksum, so adjust it too.</p>' : '';
+  return `<h2>${esc(b.title)}</h2><p class="sub"><span class="sev ${b.severity}">${{ high: 'High', medium: 'Medium', low: 'Low' }[b.severity]}</span> severity, at ${b.at.map((a) => link(H(a), a + 'h')).join(', ')} in ${link(ownerOf(H(b.at[0])).addr, ownerOf(H(b.at[0])).label)}</p>`
+    + sec('What goes wrong', b.problem) + sec('Effect', b.effect) + sec(b.tested ? 'Seen in emulation' : 'Evidence', b.evidence) + sec('Fix', b.fix) + patch
+    + priorHtml(b.prior);
+}
+// who reported the bug before these notes
+const srcList = (ids) => '<ul>' + ids.map((id) => meta.bugSources?.[id]).filter(Boolean).map((s) => `<li class="src">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(s.title)}</a>` : esc(s.title)}</li>`).join('') + '</ul>';
+function priorHtml(p) {
+  if (!p) return '';
+  if (p.status === 'none') return '<h3>Earlier reports</h3><p style="margin-top:0">None found in the lists we checked, which are under About. Somebody may still have known of it.</p>';
+  return `<h3>${p.status === 'partly' ? 'Partly known before' : 'Earlier reports'}</h3><p style="margin-top:0">${prose(p.text)}</p>` + srcList(p.sources ?? []);
+}
+function aboutInfo() {
+  const r = meta.rom, code = L.rows.filter((x) => x.kind === 'code').length;
+  return `<h2>${esc(r.title)}</h2><p class="sub">${esc(r.file)}, ${r.size} bytes</p>` + (r.desc ?? []).map((p) => `<p>${prose(p)}</p>`).join('')
+    + `<p>${code} instructions, ${Object.values(meta.routines).filter((x) => !x.api).length} routines, <a href="#" data-tab="bugs">${plural((meta.bugs ?? []).length, 'bug')}</a>.</p>`
+    + (meta.romSet ? `<h3>The set</h3><ul>${meta.romSet.map((o) => `<li>${o.id + '.json' === r.meta ? `<b>${esc(o.short)}</b>` : `<a href="${o.id}.html">${esc(o.short)}</a>`} <span>${esc(o.name)}</span></li>`).join('')}</ul>` : '')
+    + `<h3>Keys</h3><table><tr><td><kbd>/</kbd></td><td>Find</td></tr><tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Next and previous routine</td></tr><tr><td><kbd>b</kbd></td><td>Next bug</td></tr><tr><td><kbd>Alt</kbd> <kbd>←</kbd></td><td>Back to where you were</td></tr></table>`
+    + (meta.bugSources ? `<h3>Where we looked for earlier reports</h3><p style="margin-top:0">${(() => { const n = (s) => meta.bugs.filter((b) => b.prior?.status === s).length; return `Of the ${plural(meta.bugs.length, 'bug')} here, ${n('published')} had been published${n('partly') ? `, ${n('partly')} ${n('partly') === 1 ? 'was' : 'were'} partly known,` : ''} and we found no earlier report of ${n('none')}. We checked these in December 2026, but not newsgroups, magazines or the +3e source.`; })()}</p>${srcList(Object.keys(meta.bugSources))}` : '')
+    + `<h3>Editing the notes</h3><p style="margin-top:0">Everything here comes from <b>${esc(r.meta)}</b>. Edit it, then drop it on this page to see the result, or rebuild the page with:</p><pre>node tools/build.mjs ${esc(r.meta)}</pre><p><button class="btn" id="load">Load an annotation file</button></p>`
+    + `<h3>Checksums</h3><p class="sub" style="overflow-wrap:anywhere;margin-top:0">MD5 ${r.md5}<br>SHA-256 ${r.sha256}</p>`;
+}
+function setInfo(html, open = true) {
+  info.innerHTML = '<button class="btn" id="close">Close</button>' + html;
+  if (open) document.body.classList.add('info');
+  info.scrollTop = 0;
+}
+
+// ---------------------------------------------------------------- navigation
+function goRow(addr, mark = true) {
+  const a = nearest(addr), r = a !== null && L.at.get(a), e = r && $('#a' + hex(a));
+  if (!e) return false;
+  $$('.row.here').forEach((x) => x.classList.remove('here'));
+  const blk = e.closest('.blk'), first = blk.dataset.a === hex(a);
+  // off-screen blocks have estimated heights, so aim again until it holds still
+  const aim = () => { const y = (first ? blk : e).getBoundingClientRect().top - main.getBoundingClientRect().top; main.scrollTop += y - (first ? 0 : main.clientHeight * .3); };
+  aim();
+  let n = 8; const settle = () => { const y = main.scrollTop; aim(); if (Math.abs(main.scrollTop - y) > 1 && --n) requestAnimationFrame(settle); else track(); };
+  requestAnimationFrame(settle);
+  if (mark) e.classList.add('here');
+  here = a;
+  return true;
+}
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1)); tip.style.display = 'none';
+  document.body.classList.remove('side');
+  let m;
+  if ((m = h.match(/^bug-(.+)$/)) && bugById[m[1]]) { if (tab !== 'bugs' && !q.value) showTab('bugs'); setInfo(bugInfo(bugById[m[1]])); goRow(H(bugById[m[1]].at[0])); }
+  else if ((m = h.match(/^struct-(\w+?)(?:\.(\w+))?$/)) && meta.structs[m[1]]) { setInfo(structInfo(m[1], m[2])); $('tr.on', info)?.scrollIntoView({ block: 'center' }); }
+  else if ((m = h.match(/^port-([0-9A-F]{4})$/)) && portAt(H(m[1]))) setInfo(symInfo(portAt(H(m[1]))));
+  else if (/^[0-9A-F]{4}$/i.test(h)) {
+    const a = H(h);
+    if (L.toOff(a) !== null) { goRow(a); const o = ownerOf(here); if (o) setInfo(codeInfo(o), document.body.classList.contains('info')); }
+    else { const s = symbolAt(a); if (s) setInfo(symInfo(s)); }
+  } else { setInfo(aboutInfo(), false); track(); }
+  markItem();
+}
+function track() {
+  const box = main.getBoundingClientRect();
+  const e = document.elementsFromPoint(box.left + 60, box.top + 60).find((x) => x.closest?.('.blk'))?.closest('.blk');
+  if (!e) return;
+  const o = ownerOf(H(e.dataset.a));
+  if (o && o !== current) { current = o; $('#where').innerHTML = `<b>${esc(o.r.label ?? hex(o.addr))}</b> ${esc(o.title)}`; if (tab === 'code' && !q.value) markItem(); }
+  drawMap();
+}
+let ticking = false;
+main.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; track(); }); } }, { passive: true });
+const step = (d) => { const c = current ? current.n : -1; const heads = owners.filter((o) => !o.r.routine?.api); let i = heads.findIndex((o) => o.n >= c); if (heads[i]?.n === c || d < 0) i += d; const o = heads[Math.max(0, Math.min(heads.length - 1, i))]; location.hash = hex(o.addr); };
+
+// ---------------------------------------------------------------- ROM map: one 9x9 cell for each 32 bytes,
+// like a screen of attributes. Solid = code, chequered = data, blank = unused, notched = bug.
+const map = $('#map'), W = 32, CELL = 18;
+let cells;
+function buildMap() {
+  cells = Array.from({ length: Math.ceil(rom.length / W) }, () => ({ code: 0, data: 0, group: null, bug: false }));
+  let group = 'grey';
+  for (const r of L.rows) {
+    if (r.section) group = r.section.colour ?? 'grey';
+    for (let o = r.off; o < r.off + r.len; o++) { const c = cells[o >> 5]; if (r.type !== 'fill') { c[r.kind === 'data' ? 'data' : 'code']++; c.group ??= group; } }
+    if (r.bugs) cells[r.off >> 5].bug = true;
+  }
+}
+function drawMap(hover) {
+  if (!cells) return;
+  const g = map.getContext('2d'), css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
+  const bg = col('--map-bg'), paper = col('--paper'), ink = col('--ink'), pal = {};
+  g.fillStyle = bg; g.fillRect(0, 0, map.width, map.height);
+  cells.forEach((c, i) => {
+    const x = (i % 32) * CELL, y = (i >> 5) * CELL;
+    if (!c.group) return;
+    g.fillStyle = pal[c.group] ??= col('--m-' + c.group);
+    if (c.data > c.code) for (let j = 0; j < 9; j++) { for (let k = j % 2; k < 9; k += 2) g.fillRect(x + k * 2, y + j * 2, 2, 2); }
+    else g.fillRect(x, y, CELL, CELL);
+    if (c.bug) { g.fillStyle = paper; g.fillRect(x + 4, y + 4, 10, 10); g.fillStyle = ink; g.fillRect(x + 6, y + 6, 6, 6); }
+  });
+  const o = hover ?? current;
+  if (o) {
+    const from = o.off >> 5, to = ((owners[o.n + 1]?.off ?? rom.length) - 1) >> 5;
+    for (const [w, c] of [[6, paper], [2, ink]]) {
+      g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+      for (let i = from; i <= to;) { const end = Math.min(to, i | 31); g.rect((i % 32) * CELL, (i >> 5) * CELL, (end - i + 1) * CELL, CELL); i = end + 1; }
+      g.stroke();
+    }
+  }
+}
+const mapOff = (e) => { const b = map.getBoundingClientRect(); return Math.min(rom.length - 1, Math.max(0, (Math.floor((e.clientY - b.top) / 9) * 32 + Math.floor((e.clientX - b.left) / 9)) * 32)); };
+const mapOwner = (e) => { const off = mapOff(e); return owners.find((o) => o.off >= off && o.off < off + W) ?? ownerOf(L.toRun(off)); };
+map.addEventListener('mousemove', (e) => { const o = mapOwner(e); $('#mapnote').textContent = `${hex(mapOff(e))} ${o.title}`; drawMap(o); });
+map.addEventListener('mouseleave', () => { mapNote(); drawMap(); });
+map.addEventListener('click', (e) => { location.hash = hex(mapOwner(e).addr); });
+const mapNote = () => { $('#mapnote').textContent = 'Solid is code, chequered data, notched has a bug'; };
+
+// ---------------------------------------------------------------- tooltips
+document.addEventListener('mouseover', (e) => {
+  const a = e.target.closest?.('#main a.r, #info a.r');
+  if (!a) { tip.style.display = 'none'; return; }
+  const h = a.getAttribute('href').slice(1); let html = '', m;
+  if (a.dataset.tip) { const i = a.dataset.tip.indexOf(':'); html = `<b>${esc(a.dataset.tip.slice(0, i))}</b>${esc(a.dataset.tip.slice(i + 1))}`; }
+  else if ((m = a.getAttribute('href').match(/^(.+)\.html#([0-9A-F]{4})$/))) { const x = EXT.names[m[1]]?.[m[2]]; html = `<b>${esc(romShort(m[1]))} ${m[2]}</b> ${esc(x ? x[1] || x[0] : '')}`; }
+  if ((m = h.match(/^struct-(\w+)\.(\w+)$/))) { const f = L.fields[m[1]]?.find((x) => x.name === m[2]); if (f) html = `<b>${m[1]}+${hex(f.off, 2)}h</b> ${esc(f.desc)}`; }
+  else if ((m = h.match(/^port-([0-9A-F]{4})$/))) { const s = portAt(H(m[1])); if (s) html = `<b>Port ${m[1]} ${esc(s.name)}</b> ${esc(s.desc)}`; }
+  else if (/^[0-9A-F]{4}$/.test(h)) {
+    const v = H(h), r = L.at.get(v), s = symbolAt(v);
+    if (r) {
+      const i = L.rows.indexOf(r), t = titleAt(v);
+      html = `<b>${h} ${esc(r.label ?? '')}</b> ${esc(t)}` + (t && r.kind === 'code' ? '' : `<pre>${L.rows.slice(i, i + 5).map((x) => esc(rowText(x).slice(0, 60))).join('\n')}</pre>`);
+    } else if (s) html = `<b>${hex(s.addr)} ${s.name}</b> ${esc(s.desc)}`;
+  }
+  if (!html) return;
+  tip.innerHTML = html; tip.style.display = 'block';
+  const b = a.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  tip.style.left = Math.max(6, Math.min(b.left, innerWidth - t.width - 10)) + 'px';
+  tip.style.top = (b.bottom + t.height + 10 > innerHeight ? b.top - t.height - 6 : b.bottom + 6) + 'px';
+});
+
+// ---------------------------------------------------------------- events
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, a'); if (!t) return;
+  if (t.dataset.tab) { e.preventDefault(); showTab(t.dataset.tab); document.body.classList.add('side'); }
+  else if (t.dataset.info) { const o = ownerOf(H(t.dataset.info)); setInfo(codeInfo(o)); }
+  else if (t.id === 'close') document.body.classList.remove('info');
+  else if (t.id === 'about') { setInfo(aboutInfo()); }
+  else if (t.id === 'menu') document.body.classList.toggle('side');
+  else if (t.id === 'load') { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json'; f.onchange = () => f.files[0] && loadFile(f.files[0]); f.click(); }
+  else if (t.id === 'theme') setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+  else if (t.id === 'tbytes' || t.id === 'tcomm') toggle(t.id);
+  else if (t.getAttribute('href') === location.hash && t.closest('#side, #main, #info')) route();
+});
+function toggle(id, on = $('#' + id).getAttribute('aria-pressed') !== 'true') {
+  const a = here; $('#' + id).setAttribute('aria-pressed', on);
+  main.classList.toggle(id === 'tbytes' ? 'nobytes' : 'nocomments', !on); store.set(id, on ? '1' : '0');
+}
+function setTheme(t, save) { document.documentElement.dataset.theme = t; $('#theme').textContent = t === 'dark' ? 'Light' : 'Dark'; if (save) store.set('theme', t); drawMap(); }
+q.addEventListener('input', () => search(q.value));
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { const a = $('a.item', list); if (a) location.hash = a.getAttribute('href'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); $('a.item', list)?.focus(); }
+  else if (e.key === 'Escape') { q.value = ''; search(''); main.focus(); }
+});
+list.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const a = $$('a.item', list), i = a.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+  e.preventDefault(); (a[i] ?? (i < 0 ? q : a.at(-1))).focus();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); document.body.classList.add('side'); q.focus(); q.select(); }
+  else if (e.key === 'j') step(1); else if (e.key === 'k') step(-1);
+  else if (e.key === 'b') { const b = [...(meta.bugs ?? [])].sort((x, y) => L.toOff(H(x.at[0])) - L.toOff(H(y.at[0]))); const i = b.findIndex((x) => '#bug-' + x.id === location.hash); if (b.length) location.hash = 'bug-' + b[(i + 1) % b.length].id; }
+  else if (e.key === 'Escape') document.body.classList.remove('info', 'side');
+});
+addEventListener('hashchange', route);
+const say = (t) => { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(() => { m.style.display = 'none'; }, 6000); };
+async function loadFile(f) {
+  try { const m = JSON.parse(await f.text()); if (!m.routines || !m.rom) throw Error('it has no "routines" or "rom" entry'); if (m.rom.sha256 && m.rom.sha256 !== meta.rom.sha256) throw Error(`it describes ${m.rom.title}, not this ROM`); load(m); say(L.warnings.length ? `Loaded ${f.name} with ${plural(L.warnings.length, 'warning')}. First: ${L.warnings[0]}` : `Loaded ${f.name}`); }
+  catch (e) { say(`Could not load ${f.name}: ${e.message}`); }
+}
+let depth = 0;
+addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { depth++; document.body.classList.add('dragging'); } });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+// ---------------------------------------------------------------- start
+function load(m) {
+  const listing = Z.buildListing(rom, m, EXT.names);
+  meta = m; L = listing; current = null;
+  bugById = Object.fromEntries((meta.bugs ?? []).map((b) => [b.id, b]));
+  owners = [];
+  L.rows.forEach((r, i) => { if (r.routine || r.region?.title) owners.push({ r, i, n: owners.length, addr: r.addr, off: r.off, label: r.label ?? hex(r.addr), title: r.routine?.title ?? r.region.title }); });
+  farByName = Object.fromEntries((meta.romSet ?? []).filter((o) => EXT.names[o.id]).map((o) => [o.short, Object.fromEntries(Object.entries(EXT.names[o.id]).map(([a, [n]]) => [n, [o.id, a]]))]));
+  $('#roms').innerHTML = meta.romSet ? '<span>ROM</span>' + meta.romSet.map((o) => { const on = o.id + '.json' === meta.rom.meta; return `<a href="${on ? '#' : o.id + '.html'}" title="${esc(`${o.short}: ${o.name}`)}"${on ? ' aria-current="page"' : ''}>${esc(o.short.replace('ROM ', ''))}</a>`; }).join('') : '';
+  document.title = meta.rom.title; $('#title').textContent = `${meta.rom.title}${meta.rom.subtitle ? ` (${meta.rom.subtitle})` : ''}`;
+  renderListing(); buildIndex(); buildMap(); mapNote(); showTab('code'); route();
+}
+setTheme(store.get('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+for (const id of ['tbytes', 'tcomm']) if (store.get(id) === '0') toggle(id, false);
+load(JSON.parse($('#meta').textContent));
+</script>
+</body>
+</html>

@@ -146,6 +146,10 @@ export function buildListing(rom, meta, ext = {}) {
       return;
     }
     if (r.type === 'words') {
+      if (r.literal) { // numbers, not addresses
+        for (let i = 0, n = 2 * (r.width ?? 1); i < total; i += n) push(off0 + i, n, [{ s: 'DW ' }, { s: Array.from({ length: n / 2 }, (_, k) => num(word(rom, off0 + i + 2 * k))).join(',') }]);
+        return;
+      }
       for (let i = 0; i < total; i += 2) {
         const v = word(rom, off0 + i), n = nameFor(v);
         if (n?.ref !== undefined) addRef(n.ref, base + i, 'data');
