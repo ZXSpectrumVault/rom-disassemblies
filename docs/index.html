@@ -29,7 +29,7 @@ footer { margin-top: 48px; font-size: 14px; color: var(--dim); }
 </head>
 <body>
 <h1>Spectrum ROM disassemblies</h1>
-<p>Commented source for the ROMs of the ZX80, ZX81 and ZX Spectrum. The Spectrum +3 ROMs, version 4.1, can be browsed here. The others are files in <a href="https://github.com/ZXSpectrumVault/rom-disassemblies">the repository</a>.</p>
+<p>Commented source for the ROMs of the ZX80, ZX81 and ZX Spectrum. The Spectrum +3 ROMs, version 4.1, and the Interface 1 ROM can be browsed here. The others are files in <a href="https://github.com/ZXSpectrumVault/rom-disassemblies">the repository</a>.</p>
 
 <h2>Spectrum +3 and +2A, version 4.1</h2>
 <p>Each page has the code with its comments, a map, a search box, the memory each routine uses and the bugs found in it. The four are linked, so a call into another ROM can be followed.</p>
@@ -47,6 +47,18 @@ footer { margin-top: 48px; font-size: 14px; color: var(--dim); }
   <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/tools">Notes and build scripts</a>, for corrections</li>
 </ul>
 
+<h2>Interface 1, edition 2</h2>
+<p>The 8K ROM of the ZX Interface 1, which adds commands for Microdrives, the network and RS232 to a 48K Spectrum.</p>
+<ul class="roms">
+  <li><a href="if1-v2.html"><b>IF1</b><span><strong>Interface 1</strong><small>Microdrive files, network blocks, serial output and the hook codes</small></span></a></li>
+</ul>
+
+<h2>Files for the Interface 1</h2>
+<ul class="files">
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%2048K/Interface-1_Edition-2_BugList.txt">Bug list</a>, with earlier reports where any were found</li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%2048K/Interface-1_Edition-2.asm">Source file</a> for sjasmplus</li>
+</ul>
+
 <h2>Other machines</h2>
 <ul class="files">
   <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Sinclair%20ZX80">Sinclair ZX80</a></li>
@@ -56,6 +68,6 @@ footer { margin-top: 48px; font-size: 14px; color: var(--dim); }
   <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Spectrum%20128K%20%2B2">Spectrum +2</a></li>
 </ul>
 
-<footer>The Spectrum ROMs are copyright Amstrad, who have kindly given permission to reverse engineer and publish Spectrum ROM disassemblies.</footer>
+<footer>The Spectrum ROMs are copyright Amstrad, who have kindly given permission to reverse engineer and publish Spectrum ROM disassemblies. The Interface 1 ROM is believed to still be copyright Sinclair Research.</footer>
 </body>
 </html>

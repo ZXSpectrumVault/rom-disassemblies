@@ -459,6 +459,10 @@ function buildListing(rom, meta, ext = {}) {
       return;
     }
     if (r.type === 'words') {
+      if (r.literal) { // numbers, not addresses
+        for (let i = 0, n = 2 * (r.width ?? 1); i < total; i += n) push(off0 + i, n, [{ s: 'DW ' }, { s: Array.from({ length: n / 2 }, (_, k) => num(word(rom, off0 + i + 2 * k))).join(',') }]);
+        return;
+      }
       for (let i = 0; i < total; i += 2) {
         const v = word(rom, off0 + i), n = nameFor(v);
         if (n?.ref !== undefined) addRef(n.ref, base + i, 'data');
@@ -766,7 +770,7 @@ const views = {
     return groups.map(([t, f]) => { const g = L.symbols.filter(f); return g.length ? `<h3>${t}</h3>` + g.map((s) => item(symKey(s), s.name, s.desc)).join('') : ''; }).join('');
   },
   reference() {
-    const codes = Object.keys(meta.errors ?? {}).length ? Object.entries(meta.errors) : Object.entries(meta.errorNames ?? {}).map(([k, e]) => [k, e.text]);
+    const codes = (Object.keys(meta.errors ?? {}).length ? Object.entries(meta.errors) : Object.entries(meta.errorNames ?? {}).map(([k, e]) => [k, e.text])).sort((a, b) => parseInt(a[0], 16) - parseInt(b[0], 16));
     const structs = Object.entries(meta.structs ?? {});
     return (structs.length ? '<h3>Structures</h3>' : '') + structs.map(([k, s]) => `<a class="item" href="#struct-${k}" data-k="struct-${k}"><code>${k.length > 5 ? '' : k}</code><span class="t">${esc(s.title)}</span></a>`).join('')
       + (codes.length ? '<h3>Error codes</h3>' : '') + codes.map(([n, t]) => `<div class="item" style="cursor:default"><code>${n}</code><span class="t">${esc(t)}</span></div>`).join('');

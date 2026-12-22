@@ -12,6 +12,10 @@ The `Spectrum 128K +3` folder has two sets of files:
 
 Version 4.1 can also be [browsed online](https://zxspectrumvault.github.io/rom-disassemblies/). Its files are made from notes in `tools`, so please [correct those](tools/README.md) and not the files themselves.
 
+## Interface 1
+
+The `Spectrum 48K` folder has Geoff Wearmouth's listings of both editions of the Interface 1 ROM. `Interface-1_Edition-2.asm` is a separate listing of the second edition for sjasmplus, with [a bug list](Spectrum%2048K/Interface-1_Edition-2_BugList.txt). It can be [browsed online](https://zxspectrumvault.github.io/rom-disassemblies/if1-v2.html) too, and is also made from the notes in `tools`.
+
 ## ROM credits
 
 The individuals who worked on each ROM (and each builds on the previous one) are:

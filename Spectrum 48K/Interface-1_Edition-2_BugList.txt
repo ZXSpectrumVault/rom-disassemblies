@@ -1,0 +1,312 @@
+******************************************
+*** INTERFACE 1 ROM EDITION 2 BUG LIST ***
+******************************************
+This list is for the second edition of the ROM, where PRINT PEEK 23729 shows 80 once the interface has been
+used. Most of the bugs are in the first edition too, at other addresses.
+
+It is made by tools/build.mjs from the notes in tools/notes. Edit those, not this file.
+
+Of the 19 bugs, 4 had been published before, 3 were partly known, and no earlier report was found of 12. "No
+earlier report found" means only that the sources at the end do not have it. Somebody may still have known
+of it. If you know of an earlier report, please open an issue.
+
+19 of the bugs were reproduced by running the ROMs in an emulator. Any marked "Tested: No" come only from
+reading the code. None has been checked on a real machine. Some of the patches use the same spare bytes, so
+they cannot all be fitted at once.
+
+
+-----------
+INTERFACE 1
+-----------
+
+Symptom:     A failed VERIFY or LOAD makes the next PRINT # overwrite other files.
+Location:    $10CB, $19AE, $1A55, $1A80
+Severity:    High
+Reported by: No earlier report found
+Description: LV_MCH borrows the 32-byte map of the drive's sectors to tick off records. It moves the map to
+             the stack and clears it, and RE_MAP puts it back at the end. If the comparison fails, the file
+             has a bad sector or BREAK is pressed, the end is never reached. That does no harm if the map
+             was made for this command only. But all channels on one drive share one map, so a file that is
+             open for writing is left with a map in which every sector is free.
+Effect:      With a file open for writing, a VERIFY, LOAD or MERGE from the same cartridge that fails or is
+             stopped leads to the loss of other files on it as soon as more is printed. No error is shown.
+             Edition 1 does the same.
+Fix:         Give LOAD, VERIFY and MERGE a map of their own: do not look for a shared one, and let DEL_M_BUF
+             remove a map when no other channel has the same map, instead of the same drive. This needs 32
+             more bytes while they run.
+Patch:       $10CB: CD D6 14 00 00 00 00 00; $14D6: 3A B6 5C E6 D0 28 06 3A E6 5C FE 04 D8 D9 DD 6E 1A DD 66
+             1B D9 C9; $11E0: DD 7E 1A BD.
+Tested:      In an emulator
+
+Symptom:     OPEN # on a SAVEd file leaves a channel that nothing can close.
+Location:    $1AE9, $1AFD
+Severity:    High
+Reported by: Ian Collier (in part)
+Notes:       Collier says that a file of the wrong type leaves its channel in memory. We found no mention
+             that it can damage files on the next cartridge.
+Description: OP_M_STRM takes the "temporary" mark off the new channel first and only then looks at the kind
+             of file. If it was made by SAVE, the command stops with "Wrong file type", but the channel is
+             now permanent and no stream leads to it.
+Effect:      Each try costs 595 bytes, and 32 for the map, that neither CLOSE # nor CLEAR # can give back.
+             Worse, the channel keeps the drive's map alive. Every later command on that drive takes the old
+             map for the right one, even if the cartridge has been changed, and a SAVE can then write over
+             files on the new cartridge.
+Fix:         Test the kind of file first, then take off the mark. It fits in the same space.
+Patch:       $1AE9: AF CD 32 15 DD CB 18 46 20 08 DD CB 43 56 28 02 E7 16 DD CB 04 BE.
+Tested:      In an emulator
+
+Symptom:     The network crashes on certain data.
+Location:    $0DCE, $098C, $0A63, $0939
+Severity:    High
+Reported by: Andrew Pennell (in part)
+Notes:       Pennell's book has the same fault in SAVE *"n" on edition 1, where byte 205 in one place
+             crashes it, and counts it among those corrected in the new ROM. We found no mention of LOAD,
+             which still fails.
+Description: LOAD, VERIFY and MERGE use the same code for all devices, and look for "M" with bit 7 set, CDh,
+             at IX+4 to see if a Microdrive is in use. NCHAN_IN moves IX into its buffer to fetch the byte
+             and leaves it there. So after a network load IX+4 is no longer the letter, but the data byte 17
+             places before the last one read.
+Effect:      If that byte happens to be CDh, which is the code for CALL, the receiver closes a Microdrive
+             channel that does not exist, and memory is moved about at random.
+Fix:         Bring IX back before NCHAN_IN returns.
+Patch:       $0DCE: C3 FB 16; $16FB: DD E5 DD 19 DD 7E 14 DD E1 37 C9.
+Tested:      In an emulator
+
+Symptom:     One lost acknowledgement stops a network transfer for good.
+Location:    $0EF0, $0EF7
+Severity:    High
+Reported by: Martyn Hill
+Notes:       Hill describes the repeated block that is not recognised, and the endless loop. Geoff Wearmouth
+             marks the JR NC after DEC as a mistake. We found no mention of the DEC HL that causes the loop.
+Description: When an answer is lost, the sender repeats the block. TEST_BLKN is there to spot this: the
+             number received is one less than the number expected, which leaves FFFFh in HL. It should be
+             turned into 0 with INC HL. The code has DEC HL, so the test never succeeds and the block is
+             ignored without an answer. The next lines also have a mistake. DEC does not change carry, so
+             the JR NC after it does not show whether the high byte needs correcting.
+Effect:      Both machines go on for ever, one sending and one ignoring, until somebody presses BREAK.
+             Edition 1 does the same.
+Fix:         INC HL, and keep the expected number in DE to put it back afterwards. It fits in the same
+             space.
+Patch:       $0EF0: 23 7C B5 C0 D5 CD 02 0F D1 DD 73 0D DD 72 0E.
+Tested:      In an emulator
+
+Symptom:     LOAD * CODE without an address can load over its own channel.
+Location:    $095A
+Severity:    High
+Reported by: No earlier report found
+Description: The channel for the command is put in front of the program, so everything in BASIC's area moves
+             up while it exists. An address typed after CODE is corrected for that. The address in the
+             file's header, used when none is typed, is not.
+Effect:      Machine code in a REM line, saved with its address and loaded back without one, lands 595 or
+             627 bytes too low, on top of the channel that is loading it. The machine crashes. Code above
+             RAMTOP is not affected.
+Fix:         Work out how far the program has moved while the file was being found, and correct the header's
+             address by that much.
+Patch:       $08CC: CD F5 14; $095A: CD 18 15; $14F5: 2A 53 5C E5 CD 71 19 D1 2A 53 5C B7 ED 52 44 4D EB ED
+             5B E9 5C CD 9D 1A 2A E4 5C 7C B5 C0 ED 53 E4 5C C9 2A E9 5C FD CB 7C 5E C8 D5 01 14 01 EB 2A 51
+             5C CD 9D 1A EB D1 C9.
+Tested:      In an emulator
+
+Symptom:     CODE in BASIC's area goes wrong over the network.
+Location:    $0866, $094E
+Severity:    High
+Reported by: No earlier report found
+Description: The network channel moves the program up by 276 bytes. SAVE and LOAD add this for programs and
+             arrays, but not for CODE, as if code were always outside BASIC's area.
+Effect:      SAVE *"n" CODE from a REM line sends the wrong bytes, taken from the channel itself. LOAD *"n"
+             CODE into one overwrites the channel and hangs.
+Fix:         Use TST_PLACE, which corrects any address that has moved and leaves the others alone.
+Patch:       $085D: CD 1B 15 18 0C; $0945: CD 1B 15 18 0C; $151B: FD CB 7C 5E C8 D5 01 14 01 EB 2A 51 5C CD
+             9D 1A EB D1 C9.
+Tested:      In an emulator
+
+Symptom:     BREAK in CLOSE # of a network channel wrecks the other streams.
+Location:    $1741, $17E0
+Severity:    High
+Reported by: No earlier report found
+Description: CLOSE marks the channel as temporary before it sends the last block. If BREAK is pressed then,
+             RCL_T_CH removes the channel. For a Microdrive channel it also corrects the streams that lead
+             to later channels, but for a network channel it does not.
+Effect:      Streams opened after the network one now lead 276 bytes too far, to whatever is there, and the
+             next PRINT # to them can crash. It is easy to get here, because CLOSE # waits for ever if the
+             other station is not listening. Edition 1 does not mark the channel, so BREAK there leaves the
+             channel in memory until NEW instead.
+Fix:         Remove the channel in the same way as DEL_M_BUF does, with a call to REST_STRM.
+Patch:       $17E0: C3 DF 06; $06DF: DD 4E 09 DD 46 0A C5 DD E5 E1 D7 E8 19 DD E5 E1 ED 5B 4F 5C B7 ED 52 23
+             C1 CD 44 14 C3 B7 17.
+Tested:      In an emulator
+
+Symptom:     Running out of memory for the sector map leads to a crash.
+Location:    $1102, $1152
+Severity:    High
+Reported by: Ian Collier (in part)
+Notes:       Collier says that removing a map that does not exist, after running out of memory, crashes the
+             machine, and works round it. He does not say how the check comes to miss it.
+Description: SET_T_MCH checks that there is room for the 595-byte record and 80 bytes for the stack. It then
+             makes a map of 32 bytes too, which was not counted. If only that part fails, the main ROM
+             reports "Out of memory" and the new channel stays, with nothing where the address of its map
+             should be.
+Effect:      The next clearing-up removes the channel and then 32 bytes at a random address. For this to
+             happen, free memory has to be within about 30 bytes of the limit.
+Fix:         Ask for 32 bytes more in the check.
+Patch:       $1102: 01 70 00.
+Tested:      In an emulator
+
+Symptom:     A program that is too big for memory hangs the machine with the motor running.
+Location:    $09C8, $097D
+Severity:    High
+Reported by: Andrew Pennell
+Notes:       Pennell's book lists the crash with the motor running, for BASIC programs, and says the new ROM
+             still has it. Ian Collier and Geoff Wearmouth both give the cause.
+Description: The size of a program is only known when its first record has been read, so the drive is
+             running and interrupts are off. Not enough room makes the main ROM report "Out of memory", and
+             that code starts with a HALT, which waits for an interrupt that cannot come.
+Effect:      LOAD * or MERGE * of something that does not fit stops everything. Only a reset helps, and the
+             tape goes on turning until then.
+Fix:         Make the same check in this ROM first, and report the error with OUTMEM2, which also stops the
+             motor.
+Patch:       $09C8: CD D6 14; $097D: CD EA 14; $14D6: 2A 65 5C 09 DA 9A 11 11 50 00 19 DA 9A 11 ED 72 D8 C3
+             9A 11 CD D6 14 D7 30 00 C9.
+Tested:      In an emulator
+
+Symptom:     LOAD *"n" loops for ever, deaf to BREAK, if the other end stops early.
+Location:    $0A76, $08E7
+Severity:    Medium
+Reported by: No earlier report found
+Description: NCHAN_IN answers in three ways: a byte, nothing yet, or end of file. The loops that read the
+             header and the data only look at carry, so they take the end of the file as "nothing yet" and
+             ask again. After the last block NCHAN_IN returns at once, without looking at the network or at
+             BREAK.
+Effect:      If the other station sends something that is too short, such as a few lines from PRINT #, the
+             receiver has to be reset.
+Fix:         At the end of the file, report it.
+Patch:       $08E4: CD EC 14 00 00; $0A76: CD EC 14 00 00; $14EC: CD AF 0D D8 28 FA C3 82 0D.
+Tested:      In an emulator
+
+Symptom:     VERIFY says OK when the program in memory is longer than the file.
+Location:    $0928
+Severity:    Medium
+Reported by: No earlier report found
+Description: Only a file that is longer than what is in memory is rejected. If it is shorter, just the
+             length of the file is compared. The main ROM allows a shorter file for CODE only.
+Effect:      Add lines to the end of a program, or give it new variables, and VERIFY * still says that the
+             old copy is the same.
+Fix:         For anything but CODE, the lengths must be equal.
+Patch:       $0928: C3 D6 14; $14D6: ED 52 DA 2C 09 CA 36 09 3A E6 5C FE 03 CA 36 09 C3 34 09.
+Tested:      In an emulator
+
+Symptom:     A full cartridge can take the screen away until stream 2 is opened again.
+Location:    $1457, $12F3
+Severity:    Medium
+Reported by: No earlier report found
+Description: After OPEN #2 to a file, PRINT and LIST go to it. When the cartridge is full, WRITE_PRC removes
+             the channel and REST_STRM marks its streams as closed. For streams 0 to 3 that is not a normal
+             state: the main ROM's CLOSE # gives them their usual channels back.
+Effect:      After "Microdrive full", every PRINT gives "O Invalid stream". CLOSE #2 and CLEAR # do not
+             help, because the stream already counts as closed.
+Fix:         In REST_STRM, give streams 0 to 3 their usual values.
+Patch:       $1457: CD D6 14; $14D6: 11 00 00 FE 0D D8 1E 10 C8 1E 06 FE 0E C8 1E 01 C9.
+Tested:      In an emulator
+
+Symptom:     CAT shows no free space if there are 50 files or more.
+Location:    $1CF0
+Severity:    Medium
+Reported by: No earlier report found
+Description: The names are collected and the free sectors counted in the same trip round the tape. The list
+             has room for 50 names, and when it is full the reading stops. Sectors that have not gone past
+             by then are not counted.
+Effect:      The number under the list is too small, or 0, on a cartridge with 50 or more files. That CAT
+             stops at 50 names is well known.
+Fix:         Go on to the end, without adding names.
+Patch:       $1C8B: CD D6 14 00; $1CF2: 00 00; $14D6: DD 7E 0D FE 32 C8 DD 7E 47 B7 C9.
+Tested:      In an emulator
+
+Symptom:     SAVE * says "Microdrive full" when the file would just fit.
+Location:    $190B
+Severity:    Low
+Reported by: Geoff Wearmouth
+Notes:       A note in Wearmouth's listing says the sum should start from 8, not 9.
+Description: The number of sectors is worked out as (length + 9) / 512 + 1. If the last sector is exactly
+             full, that is one too many. LOAD uses 8 and is right.
+Effect:      It matters when a file needs every free sector and its length plus 9 divides by 512.
+Fix:         Add 8.
+Patch:       $190B: 21 08 00.
+Tested:      In an emulator
+
+Symptom:     MOVE to or from RS232 loses 11 bytes each time.
+Location:    $17DC
+Severity:    Low
+Reported by: Ian Collier
+Notes:       Collier lists it as one of the things his changed ROM puts right.
+Description: RCL_T_CH removes temporary channels for "M" and "N" only. OP_STRM marks its "t" and "b"
+             channels as temporary as well, and nothing removes them. In edition 2, BREAK during CLOSE # of
+             a "t" channel leaves one in the same way.
+Effect:      Memory shrinks a little with each MOVE, until NEW. CLEAR # does not help.
+Fix:         Remove any channel with bit 7 of its letter set, by the length in its record. This includes the
+             patch for BREAK in CLOSE #.
+Patch:       $17DC: E6 80 28 0B C3 DF 06; $06DF: DD 4E 09 DD 46 0A C5 DD E5 E1 D7 E8 19 DD E5 E1 ED 5B 4F 5C
+             B7 ED 52 23 C1 CD 44 14 C3 B7 17.
+Tested:      In an emulator
+
+Symptom:     Hook codes 28h, 29h and 33h spoil the buffer for writing.
+Location:    $1FD4
+Severity:    Low
+Reported by: No earlier report found
+Description: When a sector is damaged or belongs to a SAVEd file, CLR_BUFF wipes the buffer. It starts at
+             the header, so the 12-byte preamble in front of the record goes too. Hook 2Ah writes that
+             preamble to the tape.
+Effect:      A program that reads a bad sector and then writes to one from the same channel makes a sector
+             that cannot be read at all, because the hardware does not find its start. Edition 1 is not
+             affected.
+Fix:         Start clearing after the preamble.
+Patch:       $1FD7: 11 43 00; $1FDE: 01 0E 02.
+Tested:      In an emulator
+
+Symptom:     TAB 0 at the start of a line prints an empty line on "t".
+Location:    $0CF4
+Severity:    Low
+Reported by: No earlier report found
+Description: TAB 0 is done as a new line, without asking if the printer is already in column 0.
+Effect:      PRINT #4;TAB 0;"x" gives an empty line first, unlike the screen. So does AT with column 0.
+             Edition 1 ignored TAB altogether.
+Fix:         Compare the column first, whatever it is.
+Patch:       $0CF4: 3A B0 5C BA C8 7A B7 CA 74 0C D5 3E 20 CD 3A 0C D1 18 ED.
+Tested:      In an emulator
+
+Symptom:     CHR$ 24 to CHR$ 31 on "t" swallow the character after them.
+Location:    $0CB0
+Severity:    Low
+Reported by: No earlier report found
+Description: Codes 10h to 15h, the colours, have a number after them that must not be printed. The test has
+             no upper limit, so 18h to 1Fh are treated in the same way.
+Effect:      PRINT #4;CHR$ 27;"Ax" prints just "x". Printer codes belong on the "b" channel, but the letter
+             should not be lost. Edition 1 did not do it.
+Fix:         Ignore 18h to 1Fh by themselves, like the codes below 10h.
+Patch:       $0CB0: C3 D6 14; $14D6: FE 18 D0 11 D0 0C C3 B8 0C.
+Tested:      In an emulator
+
+Symptom:     The first use of the interface empties the calculator stack.
+Location:    $0204
+Severity:    Low
+Reported by: No earlier report found
+Description: CRT_VARS sets STKEND to STKBOT before it makes room. If the first use is in the middle of a
+             sum, the numbers waiting there are gone.
+Effect:      PRINT 1000+USR 40000, where the machine code makes the first hook call since NEW, prints a
+             wrong answer and stops with an error. At any later time it works.
+Fix:         Leave out those two instructions. MAKE_ROOM corrects both addresses by itself.
+Patch:       $0204: 00 00 00 00 00 00.
+Tested:      In an emulator
+
+
+-------
+SOURCES
+-------
+
+Andrew Pennell, ZX Microdrive (REDE, Barcelona, 1984), Spanish edition of Master Your ZX Microdrive, Appendix C
+  https://archive.org/details/zx-microdrive
+Ian Collier, Changes and additions to the Interface 1 ROM (undated)
+  https://spectrumcomputing.co.uk/zxdb/sinclair/entries/1001157/IMCI1ROM(EN).txt
+Geoff Wearmouth, Interface 1 edition 2 disassembly (2004)
+  https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%2048K/Sinclair-Interface-1-v2.asm
+Martyn Hill, Networking the QL and ZX Spectrum, Part 1, v2.1 (January 2025)
+  https://www.specnext.com/wp-content/uploads/2025/05/Networking-the-QL-and-ZX-Spectrum-Part-1-v2.1-Jan-2025.pdf
