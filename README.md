@@ -3,6 +3,15 @@ Disassemblies of the Sinclair ZX Spectrum, ZX80 and ZX81 ROMs.
 
 These sources are provided for information only and the copyright for the Sinclair ROM is owned by Amstrad PLC. who kindly allow for non-commercial redistribution.  The Interface 1 ROM is believed to still be copyright Sinclair Research.
 
+## Spectrum +3 version 4.1
+
+The `Spectrum 128K +3` folder has two sets of files:
+
+- **Version 4.0**, for Z80ASM, with Ian Collier's bug list.
+- **Version 4.1**, the one in most +2A machines, for [sjasmplus](https://github.com/z00m128/sjasmplus), with [a bug list](Spectrum%20128K%20%2B3/Spectrum%2B3_V4-1_ROM_BugList.txt) that says where each bug was reported before, if it was.
+
+Version 4.1 can also be [browsed online](https://zxspectrumvault.github.io/rom-disassemblies/). Its files are made from notes in `tools`, so please [correct those](tools/README.md) and not the files themselves.
+
 ## ROM credits
 
 The individuals who worked on each ROM (and each builds on the previous one) are:

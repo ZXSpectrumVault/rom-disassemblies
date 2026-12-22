@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectrum ROM disassemblies</title>
+<style>
+:root { color-scheme: light dark; --paper: #fff; --ink: #16181b; --dim: #5b6168; --line: #c3c7cc; --blue: #1a3fcf;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --head: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif; }
+@media (prefers-color-scheme: dark) { :root { --paper: #000; --ink: #d7d9dc; --dim: #979da5; --line: #3a3f45; --blue: #8fa9ff; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 720px; padding: 48px 20px 64px; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--ui); }
+h1 { font: 600 34px/1.15 var(--head); margin: 0 0 12px; }
+h2 { font: 600 21px/1.3 var(--head); margin: 44px 0 8px; }
+p { margin: 0 0 12px; }
+a { color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.roms { margin-top: 16px; border-bottom: 1px solid var(--line); }
+.roms a { display: grid; grid-template-columns: 76px minmax(0, 1fr); padding: 12px 0; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
+.roms b { font: 600 19px/1.4 var(--head); color: var(--blue); }
+.roms a:hover strong { text-decoration: underline; }
+.roms strong { display: block; font-weight: 600; }
+.roms small { font-size: 14px; color: var(--dim); }
+.files li { padding: 3px 0; }
+footer { margin-top: 48px; font-size: 14px; color: var(--dim); }
+</style>
+</head>
+<body>
+<h1>Spectrum ROM disassemblies</h1>
+<p>Commented source for the ROMs of the ZX80, ZX81 and ZX Spectrum. The Spectrum +3 ROMs, version 4.1, can be browsed here. The others are files in <a href="https://github.com/ZXSpectrumVault/rom-disassemblies">the repository</a>.</p>
+
+<h2>Spectrum +3 and +2A, version 4.1</h2>
+<p>Each page has the code with its comments, a map, a search box, the memory each routine uses and the bugs found in it. The four are linked, so a call into another ROM can be followed.</p>
+<ul class="roms">
+  <li><a href="plus3-41-0.html"><b>ROM 0</b><span><strong>Editor, menus and tests</strong><small>The opening menu, the full-screen editor, Renumber and the factory test</small></span></a></li>
+  <li><a href="plus3-41-1.html"><b>ROM 1</b><span><strong>+3 BASIC</strong><small>The syntax checker, disc commands, PLAY and the printer code</small></span></a></li>
+  <li><a href="plus3-41-2.html"><b>ROM 2</b><span><strong>+3DOS</strong><small>The disc operating system and the disc controller driver</small></span></a></li>
+  <li><a href="plus3-41-3.html"><b>ROM 3</b><span><strong>48 BASIC</strong><small>The 1982 ROM, with a few changes</small></span></a></li>
+</ul>
+
+<h2>Files for version 4.1</h2>
+<ul class="files">
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%20128K%20%2B3/Spectrum%2B3_V4-1_ROM_BugList.txt">Bug list</a>, with earlier reports where any were found</li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Spectrum%20128K%20%2B3">Source files</a> for sjasmplus, beside those for version 4.0</li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/tools">Notes and build scripts</a>, for corrections</li>
+</ul>
+
+<h2>Other machines</h2>
+<ul class="files">
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Sinclair%20ZX80">Sinclair ZX80</a></li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Sinclair%20ZX81">Sinclair ZX81</a></li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Spectrum%2048K">Spectrum 48K and Interface 1</a></li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Spectrum%20128K">Spectrum 128K</a></li>
+  <li><a href="https://github.com/ZXSpectrumVault/rom-disassemblies/tree/master/Spectrum%20128K%20%2B2">Spectrum +2</a></li>
+</ul>
+
+<footer>The Spectrum ROMs are copyright Amstrad, who have kindly given permission to reverse engineer and publish Spectrum ROM disassemblies.</footer>
+</body>
+</html>

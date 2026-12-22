@@ -1,0 +1,1109 @@
+*************************************
+*** SPECTRUM +3 ROM V4.1 BUG LIST ***
+*************************************
+This list is for version 4.1 of the ROMs, the one in most +2A machines. Spectrum+3_V4-0_ROM_BugList.txt is
+Ian Collier's list for version 4.0. Addresses differ between the two versions.
+
+It is made by tools/build.mjs from the notes in tools/notes. Edit those, not this file.
+
+Of the 78 bugs, 35 had been published before, 3 were partly known, and no earlier report was found of 40.
+"No earlier report found" means only that the sources at the end do not have it. Somebody may still have
+known of it. If you know of an earlier report, please open an issue.
+
+77 of the bugs were reproduced by running the ROMs in an emulator. Any marked "Tested: No" come only from
+reading the code. None has been checked on a real machine. A patch also changes the checksum of the ROM, so
+its checksum byte needs adjusting.
+
+
+-------------------------------
+ROM 0 (EDITOR, MENUS AND TESTS)
+-------------------------------
+
+Symptom:     The cursor can leave the right edge of the screen, and typing there crashes the machine.
+Location:    $0F31, $0F1C, $0487
+Severity:    High
+Reported by: No earlier report found
+Description: A row in an edit buffer is 32 cells followed by a flags byte and a line number. FIND_RIGHT
+             tests for column 31 only after it has moved on, so a search that starts in the last column, or
+             beyond it, is not stopped. At column 32 it reads the flags byte, which is not 0, and reports a
+             character there. FIND_LEFT then accepts column 32 too. The same thing happens to the loop at
+             047B, which finds the cursor again after a listing: at the end of a full row it goes on
+             counting through the flags, the line number and into the next row.
+Effect:      With ordinary keys: in a program whose first line fills more than one row, press cursor down to
+             reach its second row, then DELETE, then cursor up. The cursor vanishes off the right-hand side.
+             Typing a letter now overwrites the flags of the row, and the machine crashes and loses the
+             program. In the lower screen, SYMBOL SHIFT and I (ten rows down) with the cursor in the last
+             column at the end of the program resets the machine. In a line of four or more rows, changing
+             the last row and pressing cursor down leaves the cursor in the same line instead of moving to
+             the next.
+Fix:         Make FIND_RIGHT refuse to look at or past column 32, and make the code that places the cursor
+             after a listing go on to the next row, or stay in column 31 if there is none. The patch
+             rewrites FIND_RIGHT in the same space and puts 30 bytes of new code in the unused area at 3F63.
+             This also changes the checksum of the ROM, so the byte at 3FFF needs adjusting if the factory
+             test is to pass it.
+Patch:       $0F14: 26 00 68 19 3E 1F B8 3F D0 7E B7 37 C0 B0 28 0A 2B 7E 23 B7 37 C0 78 FE 1F D0 23 04 7E
+             B7 37 C0 18 F4; $0490: CD 63 3F 00 00 00; $3F63: CD 14 0F D8 CB 68 CA 36 0F CB 4E 20 03 06 1F
+             C9 F1 C3 9B 04 CB 68 28 03 06 1F 78 C3 E1 0A; $04A0: CD 77 3F.
+Tested:      In an emulator
+
+Symptom:     Entering a line whose start has scrolled off the top stores rubbish or loses text.
+Location:    $0E74
+Severity:    High
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 0E6F in v4.0. Paul Farrow's notes have the same fault in the 128. The
+             +3e fixes the lost lines in the lower screen.
+Description: When READ_ABOVE has read a row from the above-screen buffer, it compares the row number with
+             ABOVE_COUNT to see if there are more. The instruction at 0E74 is LD HL,(ABOVE_COUNT), which
+             loads the contents, where the following CP (HL) needs the address. The comparison is therefore
+             with a byte from an unrelated address, and the editor reads too many rows or too few.
+Effect:      In the lower screen, which has two rows, any new line longer than about 60 characters is stored
+             with bytes from the ROM or RAM mixed into it, or with its middle missing. In the main screen it
+             takes a line of more than 21 rows. The manual warns that the editor "may become confused" by
+             such lines, and this is the reason.
+Fix:         LD HL,ABOVE_COUNT: the opcode at 0E74 becomes 21h. This also changes the checksum of the ROM,
+             so the byte at 3FFF needs adjusting if the factory test is to pass it.
+Patch:       $0E74: 21.
+Tested:      In an emulator
+
+Symptom:     Every ignored key loses two bytes of stack, and enough of them crash the machine.
+Location:    $0748
+Severity:    High
+Reported by: John Steven
+Notes:       Found by John Steven and printed in Ian Collier's list, at 0743 in v4.0. Paul Farrow found it
+             in the 128 too. Fixed in the +3e.
+Description: DO_KEY is called from the edit loop at 0716. For a key code of A3h or more that is not an
+             editing key it leaves with JR NC,EDIT_LOOP_2, not with a return, so the return address stays on
+             the stack. The stack pointer is only set again when a command or a menu item has been dealt
+             with.
+Effect:      The stack area is 115 bytes long and shares its bottom end with the paging variables. About 60
+             presses of keys such as SYMBOL SHIFT and Q, which the 48K ROM uses for whole keywords or
+             symbols, overwrite them. The keys repeat when held: in graphics mode (GRAPH), holding T for
+             just over three seconds is enough. The program is lost.
+Fix:         RET NC in place of JR NC,EDIT_LOOP_2. This also changes the checksum of the ROM, so the byte at
+             3FFF needs adjusting if the factory test is to pass it.
+Patch:       $0748: D0 00.
+Tested:      In an emulator
+
+Symptom:     After pressing ENTER twice on a line with a mistake, cursor down can put the cursor outside the
+             screen.
+Location:    $0DE0, $0DEC
+Severity:    Medium
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 0E13 in v4.0. Paul Farrow's notes have the same fault in the 128.
+Description: When a line is refused, ENTER_LINE works out how far the cursor is from the mistake and then
+             stores the cursor with SET_CURSOR, which also stores A as the column to keep to (WANTED_COL).
+             If the cursor has to move, A is 0 by then. If it is there already, JR Z at 0DEC skips the
+             moving, and A is whatever FIND_MARKER left in it.
+Effect:      The next cursor up or down looks for a cell at that column, which can be far beyond 31. The
+             cursor disappears, and the next character typed is written into another row of the buffer.
+Fix:         XOR A in place of OR A at 0DE0. It clears the carry flag just as well and makes the leftover
+             value 0. This also changes the checksum of the ROM, so the byte at 3FFF needs adjusting if the
+             factory test is to pass it.
+Patch:       $0DE0: AF.
+Tested:      In an emulator
+
+Symptom:     The pairs <=, >= and <> become keywords inside strings and REM, and lose their spaces.
+Location:    $1FB6, $1FC7
+Severity:    Medium
+Reported by: Paul Collins
+Notes:       Paul Farrow's notes on the 128 credit Paul Collins with finding it on the +3.
+Description: WRITE_CHAR joins a < or > with the character after it to make the token C7h, C8h or C9h. It
+             never looks at WORD_STATE, which says that the text is inside quotes or after REM. Everything
+             else in the tokeniser does respect it. The spaces around the token are dropped as for any
+             keyword.
+Effect:      PRINT LEN "a <= b" gives 3 and not 6, and PRINT LEN "<>" gives 1. A string holding such a pair
+             does not compare equal to one read from a file or typed with INPUT, and slicing it goes wrong.
+Fix:         Test bits 1 and 2 of WORD_STATE before holding a < or > back. The patch does this in 23 bytes
+             at 3F81. This also changes the checksum of the ROM, so the byte at 3FFF needs adjusting if the
+             factory test is to pass it.
+Patch:       $1FB6: C3 81 3F; $3F81: 47 3A AD FD E6 06 78 C2 BE 1F FE 3E CA C2 1F FE 3C CA C2 1F C3 BE 1F.
+Tested:      In an emulator
+
+Symptom:     Renumber accepts numbers far above 9999, and refuses some programs that would fit.
+Location:    $1AA5, $1AB4
+Severity:    Medium
+Reported by: Ian Collier
+Notes:       Ian Collier lists the ignored carry flag, at 1A95 in v4.0, and Paul Farrow's notes have it for
+             the 128. Neither mentions that a last line of 9990 is refused.
+Description: The check compares count x step + start with 10000. That is the number after the last one, so a
+             program whose last line would be 9990 is refused. The multiplication and the addition can also
+             go over 65535, and the carry flag that shows it is ignored.
+Effect:      With a start and step set through RCSTART and RCSTEP, as the manual suggests, a small program
+             can be given impossible line numbers: 66 lines with a step of 1000 end up numbered to 65010.
+             Lines above 9999 cannot be edited or reached. With the default step a program of 999 lines is
+             refused, and one of 6554 lines or more is numbered past the limit.
+Fix:         Use count - 1, and refuse if the multiplication or the addition sets carry. The patch calls 22
+             bytes of new code at 3F98. This also changes the checksum of the ROM, so the byte at 3FFF needs
+             adjusting if the factory test is to pass it.
+Patch:       $1AA5: CD 98 3F DA D2 1B 18 0C; $3F98: 1B 2A 77 5B EF A9 30 D8 ED 5B 75 5B 19 D8 11 10 27 B7 ED
+             52 3F C9.
+Tested:      In an emulator
+
+Symptom:     Rows brought back above the screen are stored three bytes too far on.
+Location:    $131A, $13AB
+Severity:    Medium
+Reported by: Paul Farrow
+Notes:       Found by Paul Farrow in the Spectrum 128, where this code comes from. We found no report that
+             names the +3.
+Description: LINE_TO_ROWS expects HL to be the address of the row count, and steps over the count and
+             pointer itself. ROW_FROM_BELOW calls it that way. ROW_FROM_ABOVE has already added the three
+             bytes at 131A, so the rows of a line that is scrolled into from below start at F9E1 and not at
+             F9DE. READ_ABOVE and REMOVE_EMPTY_ROW look for them at F9DE.
+Effect:      If such a line is changed while its start is above the screen, it is stored with its text
+             shifted and with control characters in it. This is likely in the lower screen for any line of
+             more than two rows. If the line has 20 rows, the last three bytes also overwrite TOP_LINE, the
+             number of the line at the top of the screen.
+Fix:         Do not add three before the call. The patch loads DE with ABOVE_ROWS for the case where there
+             is no line before, and jumps past the EX DE,HL. This also changes the checksum of the ROM, so
+             the byte at 3FFF needs adjusting if the factory test is to pass it.
+Patch:       $131A: 11 DE F9 30 12.
+Tested:      In an emulator
+
+Symptom:     Renumber can stop half way, leaving GO TOs that point to the wrong lines.
+Location:    $1BD0, $1BEF
+Severity:    Medium
+Reported by: Paul Farrow (in part)
+Notes:       Paul Farrow's notes on the 128 have the five bytes lost for each reference, and say that the
+             routine returns silently when memory runs out. We found no report of the half-renumbered
+             program.
+Description: Renumber first changes all the numbers after GO TO, GO SUB and so on, making room where the new
+             number is longer, and only then the line numbers. If the memory runs out it leaves at 1BD0 with
+             some references changed and no line renumbered. It also uses up memory faster than it has to,
+             because STACK_BC at 1BEF leaves five bytes on the calculator stack for each reference.
+Effect:      The low beep suggests that nothing was done, but the program no longer works, and there is no
+             way back. It needs a program that nearly fills the memory.
+Fix:         Work out the total growth before changing anything, and drop the five bytes after each
+             reference.
+Tested:      In an emulator
+
+Symptom:     Editing a line removes the colour controls inside its strings.
+Location:    $1397
+Severity:    Low
+Reported by: Paul Farrow
+Notes:       Paul Farrow lists it as a limit of the 128 editor, which this one is based on.
+Description: When a program line is expanded into edit rows, LINE_CODES makes INK, PAPER, FLASH, BRIGHT,
+             INVERSE and OVER controls disappear together with their parameters. The line that is stored
+             when ENTER is pressed is made from those rows.
+Effect:      A program typed in with the 48K editor, where such controls can be put in strings, loses them
+             from a line as soon as any change is made to it. Nothing warns of it, and the listing does not
+             show the colours.
+Fix:         There is no simple one: the editor has no way to show the codes. Refusing to edit such a line
+             would at least keep it.
+Tested:      In an emulator
+
+Symptom:     Editing a program line of more than 20 rows cuts off the rest of it.
+Location:    $140C, $13F2
+Severity:    Low
+Reported by: Paul Farrow
+Notes:       Paul Farrow lists the 20-row limit and the lost text as a limit of the 128 editor, which this
+             one is based on.
+Description: LINE_TO_ROWS stops at 20 rows and ends the line there. There is no mark to say that it is not
+             complete.
+Effect:      A line of more than about 540 characters, which other editors and programs can make, is listed
+             only in part. If it is changed in any way the rest is lost.
+Fix:         Refuse to edit a line that was cut, or give the buffers more rows.
+Tested:      In an emulator
+
+Symptom:     A line of more than 41 rows overwrites the editor's own variables.
+Location:    $1261
+Severity:    Low
+Reported by: No earlier report found
+Description: The buffer below the screen has room for rows 0 to 20. INSERT_CHAR_BELOW marks the buffer as
+             full when it gets to row 21, but still goes on to make that row, on top of BELOW_LINE,
+             ABOVE_COUNT and ABOVE_NEXT.
+Effect:      Typing one line of about 1650 characters leaves the editor with a false number of rows above
+             the screen, and the line cannot be entered. The text is out of order before that, as the cursor
+             returns to the start of the last screen row when the buffer above is full.
+Fix:         Refuse the character when the rows above and on the screen are full, before a row is made.
+Tested:      In an emulator
+
+Symptom:     The factory test never checks ROM 3.
+Location:    $D05C
+Severity:    Low
+Reported by: No earlier report found
+Description: The checksum test sets the high ROM bit in port 1FFDh, adds up ROM 2, and then writes 0Bh to
+             port 7FFDh to get ROM 3. Bit 4 selects the ROM and it is not set in 0Bh, so ROM 2 is added up a
+             second time. The same test for ROM 1 uses 13h correctly.
+Effect:      A fault in the 48 BASIC ROM is not found, and IC 8 is reported as good.
+Fix:         Write 13h. The byte is at 23D2 in the ROM and runs at D05D. This also changes the checksum of
+             the ROM, so the byte at 3FFF needs adjusting if the factory test is to pass it.
+Patch:       $23D2: 13.
+Tested:      In an emulator
+
+Symptom:     Starting the factory test can crash the machine.
+Location:    $267F, $016C
+Severity:    Low
+Reported by: No earlier report found
+Description: TEST_SET_UP jumps into SET_UP at 016C, which writes to the sound chip using D, E and C for the
+             port addresses. On a normal reset they hold FFh, BFh and FDh. Here D and E are left over from
+             the key scan and C is E4h, so the two writes go to other ports. The +3 decodes only a few
+             address lines, and some of these addresses select the paging ports.
+Effect:      If Q A Z P L M are pressed at certain moments, FFh is written to a paging port and the machine
+             crashes. Most starts work, because D is then 20h, which selects neither port.
+Fix:         Load the three registers first. The patch does it in eight bytes at 3E41. This also changes the
+             checksum of the ROM, so the byte at 3FFF needs adjusting if the factory test is to pass it.
+Patch:       $267F: C3 41 3E; $3E41: 0E FD 11 BF FF C3 6C 01.
+Tested:      In an emulator
+
+Symptom:     Q does not always leave the printer test cleanly.
+Location:    $250E, $2538
+Severity:    Low
+Reported by: No earlier report found
+Description: QUIT_PRINTING drops five words from the stack. That is right when an ordinary character is
+             being sent. When it is the new line after 72 characters, PRINT_TEST_CHAR has one more word on
+             the stack, and the RET at 2549 uses the wrong one.
+Effect:      The factory test jumps to a random address. A printer that has run out of paper or stopped is
+             most likely to be waiting at the end of a line.
+Fix:         Keep the character in A' (EX AF,AF') and not on the stack in PRINT_TEST_CHAR. This also changes
+             the checksum of the ROM, so the byte at 3FFF needs adjusting if the factory test is to pass it.
+Patch:       $2503: 08; $2511: 08.
+Tested:      In an emulator
+
+
+----------------
+ROM 1 (+3 BASIC)
+----------------
+
+Symptom:     A COPY that fails can delete the file made by the COPY before it.
+Location:    $33B0, $2D46
+Severity:    High
+Reported by: No earlier report found
+Description: COPY_ERROR deletes the file named at COPY_DST when COPY_MADE_DEST (C00Ah) is not zero. COPY
+             "file" TO SCREEN$ and TO LPRINT never clear that flag, and both variables still hold what the
+             last file copy left there.
+Effect:      COPY "one.txt" TO "two.txt" works. If the next COPY is to SCREEN$ or LPRINT and fails, for
+             example because the name was typed wrongly, two.txt is deleted. No message says so.
+Fix:         Clear COPY_MADE_DEST at the start of COPY_FILE, as COPY_HEADED and COPY_ONE already do.
+Patch:       $2D15: C3 E3 38 00 00 00; $38E3: CD FB 2C 32 0C C0 21 0A C0 36 00 C3 1B 2D.
+Tested:      In an emulator
+
+Symptom:     INPUT #3 from the RS232 port crashes when the line ends.
+Location:    $2CC3
+Severity:    High
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 2B09 in v4.0.
+Description: At the end of the line the code stacks BANKM with bit 4 set and jumps to CALL_ROM1_END. That
+             was right for the 128, but on the +3 CALL_ROM1_END writes the value to BANK678 and port 1FFDh.
+             Bit 2 is clear in it, so ROM 1 stays paged in when ROM 3 should be.
+Effect:      INPUT #3;a$ with the printer channel set to RS232 reads the line, then the machine crashes on
+             the ENTER.
+Fix:         Stack BANK678 with bit 2 set instead.
+Patch:       $2CC4: 67 5B; $2CC7: 04.
+Tested:      In an emulator
+
+Symptom:     COPY reports nearly every disc error as "Drive not ready".
+Location:    $33D6
+Severity:    Medium
+Reported by: secarica.ro
+Notes:       Described on secarica.ro as a new bug in v4.1. The modified ROM on that page fixes it.
+Description: COPY_ERROR takes the +3DOS error back into A at 33D2h, then loads A with 2 and calls CHAN_OPEN
+             to select the screen. REPORT_DOS therefore gets the 0 that CHAN_OPEN leaves in A, which is the
+             code for "Drive not ready".
+Effect:      A missing file, a bad filename, a full disc and a read-only file all give the same wrong report
+             from COPY.
+Fix:         Select the screen before taking the error code off the stack.
+Patch:       $33D2: C3 00 39; $3900: F1 CD D6 2C F5 3E 02 EF 01 16 F1 CD B6 0E FF.
+Tested:      In an emulator
+
+Symptom:     COPY adds 64K of rubbish to empty files and to files that exactly fill drive M:.
+Location:    $31C1, $31B4
+Severity:    Medium
+Reported by: No earlier report found
+Description: When a file ends exactly where a batch ends, the last batch has no bytes in it. COPY still
+             calls DOS_WRITE with DE = 0, which +3DOS takes as 64K. The loop that fills the temporary file
+             does have a test for zero.
+Effect:      With drive M: empty a batch is 58K. A 58K file is copied as 122K, and an empty one as 64K. If
+             that does not fit, COPY fails with a full disc and deletes the copy.
+Fix:         Skip the write when DE is zero.
+Patch:       $31B4: C3 10 39 00; $3910: EB 7A B3 CA C9 31 01 07 01 C3 B8 31.
+Tested:      In an emulator
+
+Symptom:     CAT leaves out the 64th file.
+Location:    $077E
+Severity:    Medium
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 0769 in v4.0. Garry Lancaster's disassembly marks it too, and the +3e
+             fixes it.
+Description: CAT asks for 64 entries at a time. One of them is the entry to continue after, so at most 63
+             files come back. The test for a full list happens after that one has been taken off (06B8h),
+             but still compares with 64, so CAT never asks for more.
+Effect:      A +3 disc can hold 64 files. CAT of a full directory lists 63 of them and says nothing about
+             the last.
+Fix:         Compare with 63, and do not print "No files found" when the second request comes back empty.
+Patch:       $06BD: C3 20 39; $077F: 3F; $3920: 3A 11 ED B7 CA CF 07 C3 90 07.
+Tested:      In an emulator
+
+Symptom:     LPRINT stops with "8 End of file" on colour codes and ESC.
+Location:    $2133, $2127, $2122
+Severity:    Medium
+Reported by: Toni Baker
+Notes:       Toni Baker described it for the 128 in ZX Computing Monthly. Ian Collier lists it for the +3,
+             at 2017, 202B and 2B60 in v4.0. Fixed in the +3e.
+Description: CHAN_P_CALL treats a return with carry and Z both clear as the end of the input. For codes 11h
+             to 15h and 18h to 1Fh the printer routine returns just that. It also waits for two parameters
+             after INK to OVER, which only have one, so a printed character would be lost.
+Effect:      LPRINT INVERSE 1;"abc" and LPRINT CHR$ 27 stop with "8 End of file", and LPRINT INK 2;"abc"
+             with "C Nonsense in BASIC". The manual says such codes are screened out.
+Fix:         Return with Z set after a control code, take one parameter for 10h to 15h, and ignore 18h to
+             1Fh.
+Patch:       $2109: FE 10 D8 FE 18 3F D8 32 0E 5C FE 16 3E 01 38 01 3C 32 65 5B AF C9; $2132: 20 E9.
+Tested:      In an emulator
+
+Symptom:     LOAD of a file with no header wipes the program in memory.
+Location:    $0BA5
+Severity:    Medium
+Reported by: No earlier report found
+Description: +3DOS gives a file without a header type 0 and length 0. The only check is that the type
+             matches, and 0 is a BASIC program, so LOAD clears the program and variables and then tries to
+             read nothing.
+Effect:      LOAD "readme.txt" loses the program in memory and reports "End of file found". A CODE file
+             gives "Wrong file type" and leaves the program alone.
+Fix:         Refuse a file that has no header before anything is cleared.
+Tested:      In an emulator
+
+Symptom:     ERASE with a name of spaces deletes every file without asking.
+Location:    $0480
+Severity:    Medium
+Reported by: No earlier report found
+Description: ERASE_CMD asks for confirmation only if the name holds * or ?, and refuses only an empty
+             string. A name of spaces passes both tests, and +3DOS takes a blank name to mean all files.
+Effect:      DIM a$(12) followed by ERASE a$ deletes every file on the disc at once. The manual gives this
+             effect only for a drive letter on its own.
+Fix:         Treat a space in the name like a wildcard, or reject it.
+Patch:       $047E: C3 70 39 00; $3970: CA 82 04 62 6B C5 3E 20 ED B1 C1 CA 82 04 C3 AE 04.
+Tested:      In an emulator
+
+Symptom:     SPECTRUM leaves the wrong value in BANKM.
+Location:    $1495
+Severity:    Medium
+Reported by: No earlier report found
+Description: SPECTRUM_CMD stores 20h in BANKM, the value that locked the paging on the 128. RAM_STOO now
+             writes only port 1FFDh, so port 7FFDh still holds 10h.
+Effect:      The manual says SPECTRUM leaves paging enabled and that BANKM holds the last value sent to the
+             port. Machine code that changes RAM page by way of BANKM, as the manual tells it to, sends 20h
+             plus the page. That selects ROM 2, locks the paging and crashes.
+Fix:         Store 10h.
+Patch:       $1496: 10.
+Tested:      In an emulator
+
+Symptom:     SPECTRUM can leave the disc motor running for good.
+Location:    $14A1
+Severity:    Medium
+Reported by: No earlier report found
+Description: The motor is switched off by a countdown that the interrupt handler runs only in +3 mode.
+             SPECTRUM_CMD leaves that mode without switching the motor off first. The 48 BASIC menu option
+             does do so, at 14B6h.
+Effect:      If SPECTRUM follows a disc command on the same line or in the same program, the motor keeps
+             turning until a reset.
+Fix:         Clear bit 3 of BANK678 before the jump to RAM_STOO.
+Patch:       $14A1: C3 30 39; $3930: E5 21 67 5B CB 9E E1 C3 10 5B.
+Tested:      In an emulator
+
+Symptom:     COPY TO SPECTRUM FORMAT fails unless the file has a three-letter type.
+Location:    $32C2
+Severity:    Medium
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 3150 in v4.0.
+Description: The new name is made by copying .HED over the old type. The text at 3386h ends in FFh, but the
+             length used is 4, so the FFh is left behind. Unless the old type had three letters, the old end
+             marker is overwritten or in the wrong place.
+Effect:      COPY "picture" TO SPECTRUM FORMAT fails with a filename error, shown as "Drive not ready"
+             because of another bug.
+Fix:         Copy 5 bytes.
+Patch:       $32C2: 01 05 00.
+Tested:      In an emulator
+
+Symptom:     V in the fourth to seventh PLAY strings changes the wrong sound chip register.
+Location:    $18AE
+Severity:    Medium
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 1883 in v4.0. Paul Farrow's notes have the same fault in the 128.
+Description: CMD_VOLUME always writes to register 8 plus the string number. Only 8 to 10 are volumes. The
+             next ones are the envelope length (11 and 12), the envelope shape (13) and port A (14), which
+             drives the MIDI and RS232 lines.
+Effect:      Setting the volume of a MIDI-only string upsets the volume effect of the first three strings.
+             In the seventh string it also disturbs the MIDI line.
+Fix:         Write to the chip for the first three strings only.
+Patch:       $18AB: 59 DD 7E 02 FE 03 D0 F6 08 57 18 2C.
+Tested:      In an emulator
+
+Symptom:     FORMAT LINE has no 19200 baud, and rounds rates up without saying so.
+Location:    $1E55
+Severity:    Medium
+Reported by: Paul Farrow
+Notes:       Paul Farrow's notes on the 128 say that the routine takes the next higher rate and stops at
+             9600. They describe this as how it works, not as a fault.
+Description: The table at 1E6Ch stops at 9600, and anything above the last entry uses it. A rate that is not
+             in the table gets the next one up.
+Effect:      The manual gives the range as 75 to 19200. FORMAT LINE 19200 reports 0 OK and sets 9600. 75
+             sets 110, and 150 sets 300. The other end then sees rubbish.
+Fix:         Add the missing rates to the table, and report the others as invalid. Whether the bit routines
+             can keep up at 19200 has not been checked.
+Tested:      In an emulator
+
+Symptom:     VERIFY of a disc file fails if CODE, DATA or SCREEN$ follows.
+Location:    $0993
+Severity:    Low
+Reported by: No earlier report found
+Description: For a disc file VERIFY returns at 0993h without reading the rest of the statement, so the
+             interpreter finds CODE where it wants the end of the statement.
+Effect:      VERIFY "x" CODE stops a program with "C Nonsense in BASIC". The manual says that VERIFY takes
+             no action on disc files.
+Fix:         Skip to the end of the statement before returning.
+Tested:      In an emulator
+
+Symptom:     An empty program or block can be saved but not loaded.
+Location:    $0865
+Severity:    Low
+Reported by: SkoolKit (in part)
+Notes:       SkoolKit lists the same trouble with tape: an empty block saves but does not load. The cause
+             there is different, in the 48K tape routine. We found no report of this one, for discs.
+Description: LOAD_DISC calls DOS_READ with the length from the header. +3DOS takes 0 to mean 64K, and so
+             runs into the end of the file.
+Effect:      SAVE with no program in memory, then LOAD, gives "End of file found". So does SAVE "x" CODE
+             0,0. SAVE has a test for this case, but LOAD does not.
+Fix:         Skip the read when the length is zero.
+Patch:       $0858: C3 50 39 00; $3950: 7A B3 CA 7A 08 01 00 00 C3 5C 08.
+Tested:      In an emulator
+
+Symptom:     SAVE of zero bytes to disc in a loop crashes.
+Location:    $0DFB
+Severity:    Low
+Reported by: No earlier report found
+Description: The address of the data is on the temporary stack. When the length is zero, the jump at 0DFBh
+             passes over the POP that removes it.
+Effect:      Each SAVE "x" CODE 0,0 costs two bytes of TSTACK until the program ends. After enough of them
+             the stack runs into the system variables below it.
+Fix:         Take the address off before the test.
+Patch:       $0DF8: C3 40 39 00 00 00; $3940: CD FB 2C E1 CA 12 0E C3 FE 0D.
+Tested:      In an emulator
+
+Symptom:     FORMAT refuses a disc with a damaged first sector.
+Location:    $0306
+Severity:    Low
+Reported by: No earlier report found
+Description: FORMAT looks at the disc to see if it is already formatted. It goes on after "Missing address
+             mark" and "Unsuitable media", but any other error, such as a CRC error, ends the command.
+Effect:      The manual says that formatting is the only cure for some corrupt discs. If the damage is in
+             the first track, FORMAT just reports it and does nothing.
+Fix:         Go on after any error that is about the contents of the disc.
+Patch:       $0306: FE 03 30 0B 00 00 00 00.
+Tested:      In an emulator
+
+Symptom:     CAT "" ends with "Bad parameters".
+Location:    $0628
+Severity:    Low
+Reported by: No earlier report found
+Description: The search for a colon uses CPIR with BC = 0, which means 64K. It finds some colon elsewhere in
+             memory, and the byte before it is taken for a drive letter.
+Effect:      The files are listed, but the free space is not. What happens depends on what is in memory.
+Fix:         Test for an empty name first.
+Patch:       $0628: C3 60 39 00; $3960: 78 B1 CA 38 06 3E 3A ED B1 C3 2C 06.
+Tested:      In an emulator
+
+Symptom:     COPY does not accept user numbers 10 to 15 with only a drive or a wildcard.
+Location:    $3268
+Severity:    Low
+Reported by: the +3e project
+Notes:       Fixed in the +3e, for CAT as well as COPY.
+Description: SKIP_DRIVE looks for the colon in the first three characters. In "15a:" it is the fourth.
+Effect:      COPY "c.bin" TO "9a:" works and COPY "c.bin" TO "15a:" fails. So does COPY "15a:*.txt" TO "b:".
+Fix:         Look at four characters.
+Patch:       $3269: 04.
+Tested:      In an emulator
+
+Symptom:     COPY changes the drive letter inside your string.
+Location:    $2367, $238F
+Severity:    Low
+Reported by: Ian Collier
+Notes:       Listed by Ian Collier, at 21FA in v4.0.
+Description: To turn the drive letter into a capital, COPY writes to the string itself and not to its copy.
+Effect:      After LET a$="b:" and COPY "c.bin" TO a$, a$ is "B:".
+Fix:         Change the copy in NAME_BUF.
+Tested:      In an emulator
+
+Symptom:     PLAY accepts some numbers that are out of range.
+Location:    $179B, $18A2, $18EA, $1927, $1952
+Severity:    Low
+Reported by: Paul Farrow
+Notes:       Paul Farrow's notes on the 128 point out the loose checks on the octave, volume, channel and
+             other numbers. They do not mention the length after a tie.
+Description: The octave, volume, channel and length commands test only the low byte of the number, so 256
+             more than a good value passes. The length after a tie (_) is not tested for 0 or for more than
+             12, and picks up a byte outside the table.
+Effect:      "O261c" plays as O5 and "V271c" as V15. "5_13c" holds the note for 278 ticks. All should give
+             "n Out of range".
+Fix:         Test the high byte too, and use one length check for both cases.
+Tested:      In an emulator
+
+Symptom:     A very long string used as a filename crashes the editor.
+Location:    $04B7, $0514, $2392
+Severity:    Low
+Reported by: No earlier report found
+Description: The disc commands copy the whole string to NAME_BUF in RAM page 7 without looking at its
+             length. It can run over the editor's variables near the end of the page. COPY_NAME does count,
+             but its DJNZ at 3284h goes back to the instruction that sets the count.
+Effect:      DIM a$(5000) and then ERASE, SAVE or COPY with a$ gives its error, and after that the editor no
+             longer responds.
+Fix:         Refuse names longer than 16 characters before copying them.
+Tested:      In an emulator
+
+
+-------------
+ROM 2 (+3DOS)
+-------------
+
+Symptom:     DOS CLOSE reports success when the directory cannot be written.
+Location:    $0D0E
+Severity:    High
+Reported by: No earlier report found
+Description: WRITE_EXTENT puts the new directory entry in the cache and writes the disc, but never looks at
+             the result. It ends in SCF, so any failure turns into success.
+Effect:      If the directory sector goes bad or the disc is pulled out at that moment, the program is told
+             the file is safe when its directory entry never reached the disc.
+Fix:         Call FLUSH_DRIVE and return if it fails, leaving the entry marked as changed so that the close
+             can be tried again.
+Patch:       $0D0E: C3 0A 0C; $0C0A: DC 19 17 D0 21 22 00 09 CB 86 37 C9.
+Tested:      In an emulator
+
+Symptom:     Opening a file moves the next open file to user 0.
+Location:    $0542
+Severity:    High
+Reported by: the +3e project
+Notes:       Fixed in the +3e, and marked in Garry Lancaster's disassembly.
+Description: The routine that clears an FCB uses LDIR with BC = 56, one too many. The 57th byte is the user
+             number of the following FCB.
+Effect:      Open file 1 in user 5, then open file 0. File 1 is now in user 0, so its next extent is written
+             under the wrong user and the file loses everything after the first 16K.
+Fix:         Clear 55 bytes (37h) instead of 56.
+Patch:       $0543: 37.
+Tested:      In an emulator
+
+Symptom:     Read-only files can be opened for writing.
+Location:    $06D1
+Severity:    High
+Reported by: No earlier report found
+Description: OPEN_ENTRY calls CHECK_READ_ONLY with HL = FCB + 20h, but the routine wants the start of the
+             FCB. It tests bit 7 of FCB_RECORD, which is always 0 here.
+Effect:      The protection set by DOS SET ATTRIBUTES stops a file being erased or renamed, but not
+             overwritten.
+Fix:         Pass the start of the FCB.
+Patch:       $06D1: CD 02 0C; $0C02: E5 60 69 CD BE 0E E1 C9.
+Tested:      In an emulator
+
+Symptom:     DOS MAP B can make the next use of A: jump to address 0.
+Location:    $1958
+Severity:    High
+Reported by: No earlier report found
+Description: Giving B: its own unit clears the CHANGE DISK routine, but UNIT0_DRIVE may still say that the
+             disc in unit 0 belongs to B:. The next access to A: then asks for a disc change through a null
+             pointer.
+Effect:      Crash. It needs a two-drive machine: map B: to unit 0, use it, map it to unit 1, then use A:.
+Fix:         Set UNIT0_DRIVE to 'A' when B: moves to unit 1.
+Patch:       $1951: CD 24 15; $1524: 3E 41 32 EA E3 21 00 00 C9.
+Tested:      In an emulator
+
+Symptom:     A failed recalibrate counts as success, so the wrong track is used.
+Location:    $1FAF
+Severity:    High
+Reported by: No earlier report found
+Description: When recalibrating fails, SEEK_TRIES nudges the head to the innermost track before trying
+             again. The RET Z that follows is meant to catch "drive not ready", but a nudge that works also
+             returns Z, with carry set.
+Effect:      The caller believes the head is on the track it asked for, when it is on the last one. Reads
+             and writes are saved by the sector IDs. DD FORMAT has no such check and formats the wrong
+             track.
+Fix:         Force NZ and carry clear after the nudge so that the loop goes round again.
+Patch:       $1FA9: C4 6A 10; $106A: CD D7 1F AF 3C C9.
+Tested:      In an emulator
+
+Symptom:     Data lost when a full disc is flushed, then space is freed.
+Location:    $103D
+Severity:    High
+Reported by: No earlier report found
+Description: A new extent reserves a directory slot before its first block is allocated. If the disc is
+             full, a flush gives the slot back but does not mark the extent as missing. Later writes assume
+             the slot still exists.
+Effect:      A program that fills a disc, calls DOS FLUSH, erases something and carries on will find its
+             writes succeed, but DOS CLOSE fails with error 32 for ever. Everything in that extent is lost.
+Fix:         Set the 'does not exist' flag as well.
+Patch:       $1038: C3 17 15; $1517: E5 21 22 00 09 CB 8E CB D6 E1 C3 40 10.
+Tested:      In an emulator
+
+Symptom:     DOS SET 1346 loses unsaved data in open files.
+Location:    $1535
+Severity:    High
+Reported by: No earlier report found
+Description: The cache is flushed and rebuilt, but open files keep pointing into the old buffers.
+Effect:      The next write to such a file goes into memory that is no longer a buffer, and DOS CLOSE fails
+             with error 33. Reads can return whatever now lives there. The manual warns only about files on
+             M:.
+Fix:         Release the sector of every open FCB before rebuilding. Until then, close all files before
+             calling it.
+Tested:      In an emulator
+
+Symptom:     Opening X.BAK with "make a backup" deletes it.
+Location:    $0671
+Severity:    High
+Reported by: No earlier report found
+Description: Open action 3 erases the existing .BAK, then renames the file to .BAK. When the file is itself
+             a .BAK, the first step erases it and the second cannot find it.
+Effect:      The file is gone, and the call fails with error 23.
+Fix:         Refuse open action 3 for files of type BAK.
+Tested:      In an emulator
+
+Symptom:     A corrupt disc specification can hang the machine.
+Location:    $19EE
+Severity:    High
+Reported by: No earlier report found
+Description: The specification in the boot sector is accepted on its type byte alone. If it says 0 sectors
+             per track, the division in SECTOR_TO_TRACK subtracts zero for ever.
+Effect:      Cataloguing a damaged or malicious disc locks up the computer.
+Fix:         Reject specifications with 0 sectors per track.
+Tested:      In an emulator
+
+Symptom:     DOS SET ACCESS says "read-only" depending on the file position.
+Location:    $08E3
+Severity:    Medium
+Reported by: No earlier report found
+Description: The same mistake as in DOS OPEN, but by now FCB_RECORD holds the current record number, and its
+             bit 7 is set whenever the file pointer is in the upper 16K of a 32K stretch.
+Effect:      Changing a file from read to read-write fails with error 28 at some positions and works at
+             others. Files that really are read-only are not noticed.
+Fix:         As for DOS OPEN. The two share a patch.
+Patch:       $08E3: CD 02 0C; $0C02: E5 60 69 CD BE 0E E1 C9.
+Tested:      In an emulator
+
+Symptom:     Headerless files can report the length of an earlier file.
+Location:    $085C
+Severity:    Medium
+Reported by: the +3e project
+Notes:       Version 1.37 of the +3e fixed wrong sizes for files opened without a header, caused by a
+             variable that was not set. The change log gives no address, but it describes this fault.
+Description: SIZE_FROM_DIR means to clear all three bytes of EOF_MAX, but the store is one byte out: it
+             clears bytes 1 and 2, then byte 2 again. The low byte keeps its value from last time.
+Effect:      A headerless file under 32K gets the length of an earlier headerless file if the leftover byte
+             is bigger. Programs read rubbish past the real end, or append in the wrong place.
+Fix:         Store at DF90h rather than DF91h.
+Patch:       $085D: 90.
+Tested:      In an emulator
+
+Symptom:     Erasing with wildcards forgets its work if it meets a protected file.
+Location:    $09B4
+Severity:    Medium
+Reported by: No earlier report found
+Description: The scan stops with error 28 at the first read-only match and returns without writing the
+             entries it has already erased. They sit in the cache until it is dropped.
+Effect:      Files before the protected one disappear from the catalogue, then come back seconds later.
+             Their blocks were free in between, so anything written then can overwrite them.
+Fix:         Write the drive out before returning the error.
+Tested:      In an emulator
+
+Symptom:     A backup that cannot be made still erases the old one.
+Location:    $066E
+Severity:    Medium
+Reported by: No earlier report found
+Description: The old .BAK is erased before anything checks that the main file can be renamed.
+Effect:      If the file is read-only the call fails with error 28, but the previous backup has already
+             gone.
+Fix:         Check the read-only attribute first.
+Tested:      In an emulator
+
+Symptom:     A directory read error can lead to two entries for one extent.
+Location:    $0CA0
+Severity:    Medium
+Reported by: No earlier report found
+Description: Any failure to load an extent sets the "does not exist" flag, including a disc error. If the
+             program tries the write again, a new entry is created although one is already on the disc.
+Effect:      Two directory entries for the same 16K, with different blocks. Which one is read later depends
+             on their order.
+Fix:         Set the flag only for error 25.
+Tested:      In an emulator
+
+Symptom:     The built-in disc test checks one sector out of nine.
+Location:    $6261
+Severity:    Medium
+Reported by: No earlier report found
+Description: VERIFY_TRACK loops over sectors 8 to 0, but LD E,0 wipes out the sector number before each
+             read.
+Effect:      The factory test reads the first sector of each track nine times. Faults in the other eight go
+             unnoticed.
+Fix:         Remove the LD E,0. These bytes are at 26F3h in the ROM file.
+Patch:       $6261: 00 00.
+Tested:      In an emulator
+
+Symptom:     DOS OPEN DRIVE uses the previous disc's size.
+Location:    $071A
+Severity:    Medium
+Reported by: No earlier report found
+Description: It looks up the XDPB without identifying the disc first, so the length comes from whatever was
+             there before.
+Effect:      Straight after start-up the drive appears to be 0 bytes long and reads fail with error 25.
+             After swapping discs, the length belongs to the old one.
+Fix:         Call LOGIN_DRIVE instead of GET_XDPB. Until then, call DOS FREE SPACE first.
+Tested:      In an emulator
+
+Symptom:     The motor can be left running after a ROM switch.
+Location:    $3E10, $3E2F, $3F44
+Severity:    Low
+Reported by: No earlier report found
+Description: All three routines read BANK678 before disabling interrupts. If the motor-off countdown expires
+             in that gap, the interrupt clears the motor bit and the routine then writes the old value back.
+Effect:      The motor turns back on with no countdown running, and stays on until the next disc operation.
+             The gap is only a few instructions long.
+Fix:         Move the DI above the read.
+Tested:      In an emulator
+
+Symptom:     Interrupts can be left off by the LD A,R test.
+Location:    $0219, $0260, $18B4, $18D9, $2175
+Severity:    Low
+Reported by: others, for the Z80 (in part)
+Notes:       The fault in the Z80 itself is well known. We found no report of its effect on these routines.
+Description: LD A,R copies the interrupt state to the parity flag, but on NMOS Z80s it reads "off" if an
+             interrupt arrives during that very instruction. The code then skips its EI.
+Effect:      Rarely, interrupts stay disabled until something else turns them on. For BASIC that is almost
+             at once, as the ROM switch ends in EI. A machine-code program could notice.
+Fix:         Read the state twice, as Zilog's application note recommends.
+Tested:      In an emulator
+
+Symptom:     The motor-off time is 40 ms per unit, not 100 ms.
+Location:    $007B
+Severity:    Low
+Reported by: No earlier report found
+Description: The countdown runs on even frames, 25 times a second. The manual gives the unit as 100 ms.
+Effect:      The default of 50 turns the motor off after about 2 seconds instead of 5.
+Fix:         Multiply the value you want by 2.5.
+Tested:      In an emulator
+
+Symptom:     Exclusive reading is not exclusive.
+Location:    $0579
+Severity:    Low
+Reported by: No earlier report found
+Description: The sharing check runs in one direction only. A file already open for exclusive reading can be
+             opened again for shared reading.
+Effect:      Opened exclusive then shared, both succeed. Shared then exclusive correctly gives error 30.
+Fix:         Test the access mode of the FCB that is already open as well.
+Tested:      In an emulator
+
+Symptom:     User numbers over 15 are quietly ignored.
+Location:    $0B1C
+Severity:    Low
+Reported by: No earlier report found
+Description: PARSE_USER fails in the same way for "no digits" and "number too big", and its caller treats
+             both as "no user number given".
+Effect:      "99A:FOO" opens FOO in the default user instead of giving an error.
+Fix:         Return error 20 when the number is over 15.
+Tested:      In an emulator
+
+Symptom:     Date stamps are never cleared.
+Location:    $1051
+Severity:    Low
+Reported by: Garry Lancaster
+Notes:       Marked in Garry Lancaster's disassembly.
+Description: FIND_DATE_STAMP steps to the fourth entry of the group from DIR_ENTRY. Only one entry was ever
+             copied there, so it searches unrelated memory.
+Effect:      On discs with CP/M Plus date stamps, new files inherit the stamps of whatever used the slot
+             before. The manual says they are zeroed. If that memory happened to hold 21h in the right
+             place, 10 bytes of workspace would be cleared.
+Fix:         Search the cached sector instead of the copy.
+Tested:      In an emulator
+
+Symptom:     Renaming a file clears its attributes.
+Location:    $0A09
+Severity:    Low
+Reported by: No earlier report found
+Description: CB_RENAME copies 11 plain bytes over the name, and the attributes live in bit 7 of those bytes.
+Effect:      System and archive files become ordinary ones when renamed.
+Fix:         Keep bit 7 of each byte.
+Tested:      In an emulator
+
+Symptom:     DOS CATALOG counts one more than the manual says.
+Location:    $0A21
+Severity:    Low
+Reported by: No earlier report found
+Description: The count starts at 1 for the preloaded entry 0.
+Effect:      An empty disc returns B = 1. The manual says B runs from 0 to n. Programs already allow for
+             this, so it is best left alone.
+Fix:         Correct the manual.
+Tested:      In an emulator
+
+Symptom:     DD L READ and DD L WRITE always enable interrupts.
+Location:    $21F7
+Severity:    Low
+Reported by: No earlier report found
+Description: The transfer code disables interrupts, then finishes with a plain EI whatever the caller had.
+             Other routines take care to restore the state.
+Effect:      A program running with interrupts off finds them on after any disc access.
+Fix:         Save and restore the state, as SET_1FFD does.
+Tested:      No
+
+
+----------------
+ROM 3 (48 BASIC)
+----------------
+
+Symptom:     CLOSE # on a stream that is not open crashes.
+Location:    $1711, $16E8
+Severity:    High
+Reported by: Martin Wren-Hilton
+Notes:       Described by Martin Wren-Hilton in Understanding Your Spectrum. The +3e fixes it, except in 48K
+             mode.
+Description: For a closed stream the offset is 0, so CLOSE_2 takes the byte 10h from just before the first
+             channel's letter as the letter. INDEXER does not find it, CL_STR_LU has no end marker, and the
+             result at 1711h is not checked. Inherited from the 1982 48K ROM.
+Effect:      CLOSE #4 on a stream that was never opened gives a blank screen and a machine that must be
+             reset. CLOSE #15 prints a wrong report.
+Fix:         Return from CLOSE_2 straight away when BC is 0. The patch puts the extra code in the unused
+             bytes at 3AC0h.
+Patch:       $16E8: CD C0 3A; $3AC0: 78 B1 C8 C3 01 17.
+Tested:      In an emulator
+
+Symptom:     Division does not round its answers properly.
+Location:    $31FF
+Severity:    Medium
+Reported by: Frank O'Hara
+Notes:       Described by Dr Frank O'Hara in Understanding Your Spectrum.
+Description: After 33 bits the code goes round once more for a rounding bit, but jumps to DIV_START and not
+             to DIV_34TH, so the remainder is not doubled and the extra bit is wrong. Inherited from the
+             1982 48K ROM.
+Effect:      Some answers are one too low in the last bit. As reading .5 divides 1 by 10, PRINT 1/2=.5 gives
+             0.
+Fix:         Jump to DIV_34TH.
+Patch:       $31FF: 28 DA.
+Tested:      In an emulator
+
+Symptom:     -65536 is stored in a form the rest of the arithmetic gets wrong.
+Location:    $3236, $3032
+Severity:    Medium
+Reported by: Ian Logan
+Notes:       Described by Dr Ian Logan in Understanding Your Spectrum.
+Description: TRUNCATE, for INT, and the small integer part of ADDITION can both give sign FFh with value 0,
+             meaning -65536. Nothing else allows for that: subtracting it adds 0, ABS makes it 0, and PRINT
+             shows -1E-38. Inherited from the 1982 48K ROM.
+Effect:      PRINT INT -65536 gives -1, INT -65535.5 gives -1E-38, and -65535-1 gives -1E-38. FOR n=-65534
+             TO -65537 STEP -1 passes it and starts again from -1, so it never ends.
+Fix:         Take out the special case in TRUNCATE, and use floating point in ADDITION when the sign is FFh
+             and the value 0. The patch puts the extra code in the unused bytes at 3AC0h.
+Patch:       $3031: C3 C0 3A; $3223: 18 1A; $3AC0: 9F 28 07 4F 7A B3 79 CA 3C 30 77 23 C3 34 30.
+Tested:      In an emulator
+
+Symptom:     STR$ of a fraction loses the string or number before it.
+Location:    $2E24
+Severity:    Medium
+Reported by: Tony Stratton
+Notes:       Found by Tony Stratton, 1982. Described in Understanding Your Spectrum.
+Description: For a number between -1 and 1, PRINT_FP leaves the whole part, 0, on the calculator stack under
+             the fraction and never deletes it. PRINT does not mind, but STR$ then returns with one value
+             too many. Inherited from the 1982 48K ROM.
+Effect:      PRINT "2"+STR$ 0.5 gives 0.5, not 20.5.
+Fix:         Delete the 0 before getting the fraction from memory 2. The patch puts the extra code in the
+             unused bytes at 3AC0h.
+Patch:       $2E24: CD C0 3A; $3AC0: EF 02 E2 38 C9.
+Tested:      In an emulator
+
+Symptom:     SCREEN$ puts its answer on the stack twice.
+Location:    $257D
+Severity:    Medium
+Reported by: Stephen Kelly and others
+Notes:       Found by Stephen Kelly and others, 1982. Described in Understanding Your Spectrum.
+Description: S_SCRN_S stacks the string with a jump to STK_STO_D, and then S_SCREEN goes on to S_STRING,
+             which stacks it again. Inherited from the 1982 48K ROM.
+Effect:      An operator with SCREEN$ on its right works on the two copies. "a"=SCREEN$ (y,x) is always 1,
+             and "x"+SCREEN$ (y,x) loses the x. With SCREEN$ on the left it works.
+Fix:         Make 257Dh a RET. BC and DE already hold what S_STRING needs.
+Patch:       $257D: C9.
+Tested:      In an emulator
+
+Symptom:     PAUSE ends at once if a key was pressed earlier.
+Location:    $1F3D
+Severity:    Medium
+Reported by: No earlier report found
+Description: The loop ends when bit 5 of FLAGS says there is a new key, but the bit is not cleared first.
+             Any key pressed since the last INPUT or PAUSE still counts. Inherited from the 1982 48K ROM.
+Effect:      A PAUSE 0 to wait for a key may not wait at all. The manual says that it lasts until a key is
+             pressed.
+Fix:         Clear the bit before the loop. The patch puts the extra code in the unused bytes at 3AC0h.
+Patch:       $1F3A: CD C0 3A; $3AC0: CD 99 1E FD CB 01 AE C9.
+Tested:      In an emulator
+
+Symptom:     DATA, DEF FN and NEXT are found inside a REM.
+Location:    $1994
+Severity:    Medium
+Reported by: SkoolKit
+Notes:       In SkoolKit's list of 48K ROM bugs. We do not know who found it first.
+Description: EACH_STMT starts a new statement after every colon outside quotes, without noticing REM. READ,
+             RESTORE, FN and a FOR loop that is skipped all search with it. Inherited from the 1982 48K ROM.
+Effect:      A line turned into a comment can still supply DATA, a DEF FN or a NEXT if one follows a colon.
+             The manual says that colons after REM do not count.
+Fix:         When a statement starts with REM, go to the end of the line. The patch puts the extra code in
+             the unused bytes at 3AC0h.
+Patch:       $1992: C3 C0 3A 00; $3AC0: E7 BB CA 96 19 FE EA C2 9A 19 23 7E FE 0D 20 FA 22 5D 5C C3 B5 19.
+Tested:      In an emulator
+
+Symptom:     Replacing a line when memory is nearly full loses both versions.
+Location:    $157A
+Severity:    Medium
+Reported by: No earlier report found
+Description: MAIN_ADD removes the old line before MAKE_ROOM finds out whether the new one fits. Inherited
+             from the 1982 48K ROM.
+Effect:      Report G No room for line, and the line is gone from the program.
+Fix:         Check for room, less the length of the old line, before removing it.
+Tested:      In an emulator
+
+Symptom:     SAVE DATA accepts an ordinary string and saves a file that will not load properly.
+Location:    $0672
+Severity:    Medium
+Reported by: SkoolKit and J.G. Harston
+Notes:       In the 48K ROM bug lists of SkoolKit and J.G. Harston. We do not know who found it first.
+Description: LOOK_VARS gives the same answer for a string and an array of characters. SAVE sets bit 7 of the
+             letter at 0663h without looking at it, so a simple string is saved as an array although it has
+             no dimensions. Inherited from the 1982 48K ROM.
+Effect:      LET a$="hello world": SAVE "x" DATA a$() saves without complaint. After loading, the first
+             letters are taken as the number and sizes of the dimensions.
+Fix:         Refuse a variable whose letter byte has bit 7 clear. The patch puts the extra code in the
+             unused bytes at 3AC0h.
+Patch:       $0672: C3 C0 3A 00 00 00 00 00; $3AC0: C2 8A 1C CD 30 25 CA 92 06 CB 7E CA 8A 1C 23 7E C3 7C
+             06.
+Tested:      In an emulator
+
+Symptom:     PLOT, POINT, ATTR, SCREEN$ and AT ignore minus signs.
+Location:    $2307
+Severity:    Low
+Reported by: Toni Baker
+Notes:       Toni Baker described it for PLOT in ZX Computing Monthly. J.G. Harston's list adds POINT, ATTR
+             and SCREEN$. Neither mentions AT.
+Description: STK_TO_BC returns the signs in D and E, but only DRAW uses them. Inherited from the 1982 48K
+             ROM.
+Effect:      PLOT -10,-10 plots 10,10. The manual promises report B.
+Fix:         Have those five check D and E. The patch puts the extra code in the unused bytes at 3AC0h.
+Patch:       $2007: CD C0 3A; $2535: CD C0 3A; $2580: CD C0 3A; $22CB: CD C0 3A; $22DC: CD C0 3A; $3AC0: CD
+             07 23 7A B3 F0 C3 F9 24.
+Tested:      In an emulator
+
+Symptom:     ATTR and SCREEN$ do not check their line and column.
+Location:    $2535, $2580
+Severity:    Low
+Reported by: the commented 48K source
+Notes:       Notes in the commented 48K source say that neither routine checks its numbers, although the
+             manual says they are checked.
+Description: Neither compares the numbers with 23 and 31, so the address runs into another line or out of
+             the screen. Inherited from the 1982 48K ROM.
+Effect:      ATTR (24,0) returns a byte of the printer buffer, and SCREEN$ (0,40) reads line 1. The manual
+             promises report B.
+Fix:         Check both numbers. The patch puts the extra code in the unused bytes at 3AC0h.
+Patch:       $2535: CD C0 3A; $2580: CD C0 3A; $3AC0: CD 07 23 79 FE 18 D2 F9 24 78 FE 20 D8 C3 F9 24.
+Tested:      In an emulator
+
+Symptom:     Line numbers over 16383 are not refused.
+Location:    $1E6F, $1E42, $1829
+Severity:    Low
+Reported by: SkoolKit and J.G. Harston
+Notes:       The effects on GO TO and RESTORE are in the 48K ROM bug lists of SkoolKit and J.G. Harston, and
+             Harston has the one on LIST. We do not know who found them first.
+Description: GO TO lets through anything below 61440, though from 32768 bit 7 of the number means the edit
+             line at 1B86h. RESTORE checks nothing, and LINE_ADDR then runs on through the variables and
+             past them. LIST drops the top two bits. Inherited from the 1982 48K ROM.
+Effect:      GO TO 40000 gives N Statement lost, 0:255. RESTORE 65535 never ends, and BREAK does not stop
+             it. LIST 16394 lists from line 10.
+Fix:         Refuse 16384 and up in GO TO and RESTORE. The patch puts the extra code in the unused bytes at
+             3AC0h.
+Patch:       $1E6F: FE 40; $1E42: CD C0 3A; $3AC0: CD 99 1E 78 FE 40 D8 C3 9F 1E.
+Tested:      In an emulator
+
+Symptom:     COPY, or printing the last of the printer buffer, spoils the screen position.
+Location:    $0EF1
+Severity:    Low
+Reported by: the Nonowt article
+Notes:       In Bugs in the ROM, among the later additions, and in the commented 48K source. We do not know
+             who found it first.
+Description: CLEAR_PRB ends with CL_SET for line 0, column 33, meant for the printer. If the screen is
+             selected, CL_SET moves the screen's position to a line that does not exist. Inherited from the
+             1982 48K ROM.
+Effect:      PRINT "x": COPY: PRINT "y" stops with 5 Out of screen. So does the next PRINT after LPRINT
+             "x";: PRINT "y". On the +3 neither prints anything, as there is no ZX Printer, but the error
+             still comes.
+Fix:         Set the printer position directly. The patch puts the extra code in the unused bytes at 3AC0h.
+Patch:       $0EF1: C3 C0 3A; $3AC0: FD 71 45 21 00 5B C9.
+Tested:      In an emulator
+
+Symptom:     EDIT can put the ">" marker into the line.
+Location:    $0FDB
+Severity:    Low
+Reported by: Paul Harrison
+Notes:       Found by Paul Harrison, 1982. Described in Understanding Your Spectrum.
+Description: EDIT takes 1 from E_PPC so that the line does not look like the current one. If E_PPC is one
+             more than the last line, that makes it match. Inherited from the 1982 48K ROM.
+Effect:      After typing 21 on its own when the last line is 20, EDIT brings down 20> REM, which is then a
+             syntax error.
+Fix:         Set bit 7 of the high byte for the time being. The patch puts the extra code in the unused
+             bytes at 3AC0h.
+Patch:       $0FDB: CD C0 3A 00 00 00 00 00 00; $3AC0: FD CB 10 FE CD 55 18 FD CB 10 BE C9.
+Tested:      In an emulator
+
+Symptom:     CHR$ 8 cannot go back to the top line.
+Location:    $0A32
+Severity:    Low
+Reported by: Frank O'Hara
+Notes:       Found by Dr Frank O'Hara, 1982. Described in Understanding Your Spectrum.
+Description: After moving to the line above, the new line is compared with 18h, which is line 0 itself,
+             where 19h would mean above the screen. Inherited from the 1982 48K ROM.
+Effect:      PRINT AT 1,0;CHR$ 8;"q" prints at line 1, column 0. From any lower line it goes back to column
+             31 of the line above.
+Fix:         Compare with 19h.
+Patch:       $0A32: 3E 19.
+Tested:      In an emulator
+
+Symptom:     CHR$ 9 does not move the print position.
+Location:    $0A47
+Severity:    Low
+Reported by: Ian Logan
+Notes:       Described by Dr Ian Logan in Understanding Your Spectrum, 1982.
+Description: PO_RIGHT calls PO_CHAR, which returns the new position in registers without storing it.
+             Inherited from the 1982 48K ROM.
+Effect:      PRINT "a";CHR$ 9;"b" prints ab.
+Fix:         Call PO_ABLE.
+Patch:       $0A47: CD D9 0A.
+Tested:      In an emulator
+
+Symptom:     Saving 65280 bytes or more to tape saves nothing.
+Location:    $0535
+Severity:    Low
+Reported by: No earlier report found
+Description: SA_BYTES knows it has finished when D becomes FFh. A length of FF00h or more looks like that
+             after the flag byte. Inherited from the 1982 48K ROM.
+Effect:      SAVE "x" CODE 0,65535 ends early without an error, leaving an empty data block on the tape.
+Fix:         Look for DE = FFFFh and remember that the parity byte was sent. There is no room for that here
+             without moving code.
+Tested:      In an emulator
+
+
+-------
+SOURCES
+-------
+
+Ian Collier, The canonical list of +3 oddities (1994, ROM v4.0)
+  https://www.cs.ox.ac.uk/people/ian.collier/Spectrum/+3_oddities.txt
+Paul Farrow, Spectrum 128 ROM 0 disassembly
+  http://www.matthew-wilson.net/spectrum/rom/128_ROM0.html
+Garry Lancaster, +3 ROM v4.0 disassembly
+  https://github.com/Toysoft/spectnetide/tree/master/VsIntegration/Spect.Net.VsPackage/Docs
++3e ROMs: bugs fixed
+  https://worldofspectrum.org/zxplus3e/fixes.html
++3e ROMs: change log
+  https://worldofspectrum.org/zxplus3e/whatsnew.html
+secarica.ro, changes in +3 ROM v4.1
+  https://secarica.ro/en/zx-zone/plus3-rom
+SkoolKit, 48K ROM bugs
+  https://skoolkit.ca/disassemblies/rom/reference/bugs.html
+Nonowt eZine, Bugs in the ROM (names the finders)
+  http://www.nonowt.com/magfold/articfol/bugs_in.html
+J.G. Harston, 48K ROM bugs and which ROMs fix them
+  https://mdfs.net/Docs/Comp/Spectrum/ROMs/Compare.htm
+BSROM 140, changes to the 48K ROM
+  https://z00m.speccy.cz/files/BSROM140-en.txt
+Z80 IFF2 bug
+  https://github.com/redcode/Z80/wiki/IFF2-Bug
+Commented 48K ROM disassembly, ZXSpectrumVault copy
+  https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%2048K/Spectrum48.asm
+Spectrum +3 ROM bug list (Ian Collier's, revised 2017)
+  https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%20128K%20%2B3/Spectrum%2B3_V4-0_ROM_BugList.txt
