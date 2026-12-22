@@ -1,0 +1,4622 @@
+{
+  "format": "rom-annotations/1",
+  "rom": {
+    "file": "plus3-41-2.rom",
+    "meta": "plus3-41-2.json",
+    "title": "Spectrum +3 ROM 2, version 4.1",
+    "subtitle": "+3DOS",
+    "size": 16384,
+    "sha256": "aa92f4e0c8ef1f324b9d565009d1f1b37079057ebc97c39a6def33209e29499e",
+    "md5": "ba2c346195c3b337f4dec0f40d23b200",
+    "desc": [
+      "The disc operating system from the Spectrum +3 and +2A, written by Locomotive Software: a CP/M-compatible filing system with a sector cache and RAM disc, over a driver for the uPD765A disc controller.",
+      "It also holds a spare copy of the keyboard scanner, the factory disc test, and the code that switches between ROMs.",
+      "Compared with version 4.0, everything up to 244Dh is identical. The two callbacks after it now preserve CURCHL, FLAGS and FLAGS2, and the disc test has moved to make room."
+    ]
+  },
+  "romSet": [
+    {"id":"plus3-41-0","short":"ROM 0","name":"Editor and tests"},
+    {"id":"plus3-41-1","short":"ROM 1","name":"+3 BASIC"},
+    {"id":"plus3-41-2","short":"ROM 2","name":"+3DOS"},
+    {"id":"plus3-41-3","short":"ROM 3","name":"48 BASIC"}
+  ],
+  "literalBelow": "0200",
+  "relocations": [
+    {"start":"2492","end":"2CDF","org":"6000"}
+  ],
+  "indexRegs": [
+    {"reg":"IX","start":"0E15","end":"1545","struct":"XDPB"},
+    {"reg":"IX","start":"1546","end":"1581","struct":"BCB"},
+    {"reg":"IX","start":"05D9","end":"0E14","struct":"XDPB"},
+    {"reg":"IX","start":"1582","end":"2200","struct":"XDPB"}
+  ],
+  "sections": [
+    {"addr":"0000","title":"Restarts and interrupts","desc":"The first bytes hold only a signature. ROM 2 has no RST routines: calling RST 08h-30h while it is paged slides through NOPs into the interrupt handler.","colour":"grey"},
+    {"addr":"0100","title":"Jump block","desc":"The published +3DOS interface: 53 three-byte JPs. Only these addresses are stable between ROM versions; everything below them is private.","colour":"grey"},
+    {"addr":"019F","title":"Start-up, version and RAM pages 1/3/4/6","desc":"Initialisation and control of how the four spare RAM pages are split between the sector cache and drive M:.","colour":"grey"},
+    {"addr":"01FB","title":"Paged memory moves","desc":"Block copies between any two RAM pages. A 32-byte bounce buffer at BFE0h is borrowed when both ends are above C000h, which is why callers must keep the stack below BFE0h.","colour":"grey"},
+    {"addr":"02E8","title":"Error messages and the ALERT call","desc":"Builds the \"Drive A: track 3, sector 4, data error - Retry, Ignore or Cancel?\" text from a compact token table.","colour":"grey"},
+    {"addr":"04D9","title":"Small helpers","colour":"grey"},
+    {"addr":"0514","title":"File numbers and access checks","desc":"Turns file numbers into file control blocks and polices the exclusive/shared access rules.","colour":"blue"},
+    {"addr":"062D","title":"Opening, closing and headers","desc":"The file-level calls. Each works on a 56-byte FCB: the first 32 bytes mirror a CP/M directory entry, the rest is +3DOS bookkeeping.","colour":"blue"},
+    {"addr":"0924","title":"Erase, rename and attributes","desc":"All three are a directory scan with a different callback. MATCH_FLAG records whether anything matched.","colour":"cyan"},
+    {"addr":"0A19","title":"Catalogue","desc":"Builds a sorted list by insertion: every directory entry is slotted into the caller's 13-byte-per-entry buffer.","colour":"cyan"},
+    {"addr":"0ADF","title":"Filename parser","desc":"Accepts [user][drive]:name.type. User and drive may each be left out.","colour":"cyan"},
+    {"addr":"0C20","title":"Logging in","desc":"Before any file work, the drive's directory is scanned to build the allocation bitmap, the directory checksums and the free-entry count.","colour":"cyan"},
+    {"addr":"0C81","title":"Extents and directory entries","desc":"Keeps the right 16K extent of the file in the FCB, and writes changed ones back.","colour":"cyan"},
+    {"addr":"0ECC","title":"Block allocation","desc":"One bit for each block, held in memory only. It is rebuilt from the directory at login.","colour":"cyan"},
+    {"addr":"1070","title":"File position","desc":"24-bit positions, passed as E:HL.","colour":"blue"},
+    {"addr":"10EA","title":"Reading and writing","desc":"Block transfers go byte by byte to a 128-byte boundary, then a record at a time, then byte by byte again.","colour":"blue"},
+    {"addr":"132A","title":"From file position to cached sector","desc":"Translates a record number, through the extent's block list, to a disc sector and then an address in the cache.","colour":"green"},
+    {"addr":"1530","title":"Sector cache","desc":"Up to 16 buffers, each described by an 11-byte control block (BCB). One buffer is permanent in page 7; the rest come from the area set by DOS SET 1346. Two linked lists hold them: in use (most recent first) and free.","colour":"green"},
+    {"addr":"17D0","title":"Drives and logging in discs","desc":"XDPB set-up, logical to physical drive mapping, and the 2-second rule for deciding whether a disc may have been changed.","colour":"yellow"},
+    {"addr":"19FE","title":"Calling the driver","desc":"All three routes share a retry loop that offers the user Retry, Ignore or Cancel.","colour":"yellow"},
+    {"addr":"1A48","title":"RAM disc","desc":"Drive M: in pages 1, 3, 4 and 6. Each \"track\" is one 512-byte sector, which makes the arithmetic trivial.","colour":"yellow"},
+    {"addr":"1B30","title":"Building FDC commands","desc":"Fills in the parameter block for the uPD765A from logical track and sector numbers.","colour":"magenta"},
+    {"addr":"1BE9","title":"Sector operations","desc":"The DD calls. Each builds a command, then hands a small stub to the motor and retry logic.","colour":"magenta"},
+    {"addr":"1C58","title":"Disc formats","desc":"Four built-in specifications, automatic detection, and the arithmetic that turns a 10-byte specification into a full XDPB.","colour":"yellow"},
+    {"addr":"1DEE","title":"Drive types","desc":"Works out by experiment whether the drive has 40 or 80 tracks and one or two sides, since the hardware cannot say.","colour":"yellow"},
+    {"addr":"1E80","title":"Retries, seeking and results","desc":"The recovery ladder: plain retries, a recalibrate every fourth try, and a trip to the innermost track every eighth.","colour":"magenta"},
+    {"addr":"206F","title":"Talking to the uPD765A","desc":"Everything here is polled. The Z80 has 26 microseconds for each byte, so interrupts stay off during a transfer.","colour":"magenta"},
+    {"addr":"212B","title":"Motor control","desc":"Bit 3 of port 1FFDh. The interrupt handler turns the motor off once the countdown reaches zero.","colour":"magenta"},
+    {"addr":"2185","title":"Data transfer loops","desc":"Each byte takes 66 T-states or so, a little under 19 microseconds. All three end with paging restored and interrupts on.","colour":"magenta"},
+    {"addr":"229E","title":"Keyboard","desc":"A copy of the 48K ROM's keyboard routines (028Eh-03A7h) moved to a new address, so that the keyboard still works while this ROM is paged in.","colour":"red"},
+    {"addr":"244E","title":"Calls into ROM 0","desc":"Callback routines for BASIC. ROM 1 registers these addresses with DOS SET MESSAGE and DOS MAP B, at 259Ah and 25F5h. This is where v4.1 parts company with v4.0: it now preserves CURCHL, FLAGS and FLAGS2.","colour":"grey"},
+    {"addr":"6000","title":"Integral disc test","desc":"A test program that is stored here but runs at 6000h. ROM 0's factory tests copy it there. It switches between ROM 2 (for +3DOS) and ROM 1 (for printing) around every call, and formats whatever disc is in the drive. RST 28h here is ROM 1's \"call a ROM 3 routine\", with the address following.","colour":"red"},
+    {"addr":"2CE0","title":"Empty space and ROM switching","desc":"The two switchers sit at the same address in the ROM on the other side, so that execution carries on across the change.","colour":"grey"}
+  ],
+  "regions": [
+    {"start":"0000","end":"0007","type":"fill","title":"Unused restart area (NOPs)"},
+    {"start":"0008","end":"000F","type":"text","name":"ROM_SIGNATURE","title":"ROM signature 'PLUS3DOS'"},
+    {"start":"0010","end":"0037","type":"fill","title":"Unused"},
+    {"start":"0056","end":"0065","type":"fill","title":"Unused"},
+    {"start":"009E","end":"00FF","type":"fill","title":"Unused"},
+    {"start":"03AE","end":"04CB","type":"msg","name":"MESSAGES","title":"Error and prompt messages","desc":["0-9 are the recoverable disc errors, 0Ah is the change-disk prompt, and 0Bh-0Fh are fragments used by the others."]},
+    {"start":"04CC","end":"04D2","type":"msg","name":"REPLY_KEYS","title":"Reply keys"},
+    {"start":"04D3","end":"04D8","type":"bytes","name":"REPLY_VALUES","title":"Reply values: 1 = retry, 2 = ignore, 0 = cancel"},
+    {"start":"04F6","end":"04FF","type":"fill","title":"Unused"},
+    {"start":"078D","end":"0796","type":"text","name":"HEADER_SIGNATURE","title":"File header: 'PLUS3DOS', soft EOF, issue 1"},
+    {"start":"0BEF","end":"0C01","type":"text","name":"BAD_CHARS","title":"Characters not allowed in filenames"},
+    {"start":"0C02","end":"0C1F","type":"fill","title":"Unused"},
+    {"start":"106A","end":"106F","type":"fill","title":"Unused"},
+    {"start":"1517","end":"152F","type":"fill","title":"Unused"},
+    {"start":"17CB","end":"17CF","type":"fill","title":"Unused"},
+    {"start":"17F6","end":"180A","type":"bytes","name":"DRIVE_A_INIT","title":"Initial XDPB extension for A:","desc":["Copied to XDPB+1Bh: flags (floppy), letter, unit 0, last used, open files, free entries, last entry, checksum vector, bitmap, then the login, read and write routines."]},
+    {"start":"180B","end":"181F","type":"bytes","name":"DRIVE_B_INIT","title":"Initial XDPB extension for B:"},
+    {"start":"1830","end":"1844","type":"bytes","name":"DRIVE_M_INIT","title":"Initial XDPB extension for M:","desc":["Flags 08h = RAM disc, unit FFh = not a real drive. All three driver routines point at the dummy that follows."]},
+    {"start":"1AAE","end":"1AB5","type":"bytes","name":"RAMDISC_SPEC","title":"Template disc specification for M:","desc":["Type 0, single sided, 1 sector of 512 bytes per track, 1K blocks, directory size worked out from the capacity. Tracks and reserved tracks are filled in."]},
+    {"start":"1B27","end":"1B2F","type":"fill","title":"Unused"},
+    {"start":"1C58","end":"1C61","type":"bytes","name":"SPEC_PLUS3","title":"Type 0: +3 and PCW single sided, 40 tracks","desc":["Type, sides, tracks, sectors, sector size code, reserved tracks, block shift, directory blocks, read/write gap, format gap."]},
+    {"start":"1C62","end":"1C6B","type":"bytes","name":"SPEC_CPC_SYSTEM","title":"Type 1: CPC system format (sectors 41h-49h)"},
+    {"start":"1C6C","end":"1C75","type":"bytes","name":"SPEC_CPC_DATA","title":"Type 2: CPC data format (sectors C1h-C9h)"},
+    {"start":"1C76","end":"1C7F","type":"bytes","name":"SPEC_PCW_DOUBLE","title":"Type 3: PCW double sided, 80 tracks"},
+    {"start":"1F0E","end":"1F1F","type":"fill","title":"Unused"},
+    {"start":"1F20","end":"1F26","type":"bytes","name":"DEFAULT_TIMINGS","title":"Default drive timings","desc":["Motor on 1 s, motor off count 50, write off 1.75 ms, head settle 30 ms, step rate 12 ms, head unload 480 ms, head load 4 ms with DMA off."]},
+    {"start":"21F9","end":"229D","type":"fill","title":"Unused"},
+    {"start":"229E","end":"22C4","type":"text","name":"KEYS_MAIN","title":"Main keys, unshifted and caps shifted"},
+    {"start":"22C5","end":"22DE","type":"bytes","name":"KEYS_E","title":"Extended mode letters (tokens)"},
+    {"start":"22DF","end":"22F8","type":"bytes","name":"KEYS_E_SHIFT","title":"Extended mode letters with shift"},
+    {"start":"22F9","end":"2302","type":"bytes","name":"KEYS_CONTROL","title":"Digits with caps shift: control codes"},
+    {"start":"2303","end":"231C","type":"bytes","name":"KEYS_SYMBOL","title":"Letters with symbol shift"},
+    {"start":"231D","end":"2326","type":"bytes","name":"KEYS_E_DIGITS","title":"Extended mode digits with symbol shift"},
+    {"start":"2CE0","end":"3DFF","type":"fill","title":"Unused (4384 bytes)"},
+    {"start":"3E41","end":"3EFF","type":"fill","title":"Unused"},
+    {"start":"3F63","end":"3FFE","type":"fill","title":"Unused (FFh)"},
+    {"start":"3FFF","end":"3FFF","type":"bytes","name":"ROM_CHECKSUM","title":"Makes all 16384 bytes add up to 0 (mod 256)"},
+    {"start":"638B","end":"6530","type":"ztext","name":"TEST_MESSAGES","title":"Test messages 0-16","desc":["Messages 9, 11, 15 and 16 are never shown, since nothing calls the drive speed test."]},
+    {"start":"6531","end":"654D","type":"ztext","name":"MSG_PASSED","title":"Pass message"},
+    {"start":"654E","end":"6574","type":"ztext","name":"MSG_FAILED","title":"Fail message"},
+    {"start":"659D","end":"67E5","type":"ztext","name":"DOS_ERROR_TEXT","title":"Error messages","desc":["Codes 0-9, then 20-36. Someone was enjoying themselves at 'Unknown disc error. - Well done !', and the last entry ('You should never see this.') is one past the end."]},
+    {"start":"684B","end":"684C","type":"words","name":"SPIN_COUNT","title":"Spin test result"},
+    {"start":"684D","end":"684D","type":"bytes","name":"TEST_BYTE","title":"Byte to format with or expect"}
+  ],
+  "routines": {
+    "0038": {
+      "name": "INT_38",
+      "title": "Maskable interrupt handler (50 Hz)",
+      "desc": [
+        "Does the job of the 48K ROM's handler while +3DOS is paged in: advances FRAMES, scans the keyboard, then runs the disc motor countdown.",
+        "Always ends in EI, so an interrupt can never leave interrupts disabled."
+      ],
+      "in": [
+        "IY = 5C3Ah (ERR_NR), as BASIC keeps it"
+      ],
+      "out": [
+        "All main registers preserved"
+      ]
+    },
+    "0066": {
+      "name": "NMI_66",
+      "title": "Non-maskable interrupt handler",
+      "desc": [
+        "Just returns. (The 48K ROM has a broken \"jump if zero\" vector here; +3DOS drops the feature.)"
+      ]
+    },
+    "0068": {
+      "name": "MOTOR_TICK",
+      "title": "Disc motor countdown",
+      "desc": [
+        "Called from the interrupt. MOTOR_TIMER lives in page 7, so page 7 is switched in behind the running program's back and BANKM is put back on exit.",
+        "The count drops on even frames only, i.e. once every 40 ms. The manual documents the unit as 100 ms: see the bug list."
+      ],
+      "in": [
+        "Interrupts disabled"
+      ],
+      "out": [
+        "AF, BC, HL corrupt"
+      ]
+    },
+    "0100": {"name":"DOS_INITIALISE","title":"DOS INITIALISE: start +3DOS","api":true,"impl":"019F"},
+    "0103": {"name":"DOS_VERSION","title":"DOS VERSION: get the version number","api":true,"impl":"01CD"},
+    "0106": {"name":"DOS_OPEN","title":"DOS OPEN: create or open a file","api":true,"impl":"062D"},
+    "0109": {"name":"DOS_CLOSE","title":"DOS CLOSE: close a file","api":true,"impl":"0740"},
+    "010C": {"name":"DOS_ABANDON","title":"DOS ABANDON: abandon a file without saving it","api":true,"impl":"0761"},
+    "010F": {"name":"DOS_REF_HEAD","title":"DOS REF HEAD: point at a file's header data","api":true,"impl":"08B1"},
+    "0112": {"name":"DOS_READ","title":"DOS READ: read bytes into memory","api":true,"impl":"10EA"},
+    "0115": {"name":"DOS_WRITE","title":"DOS WRITE: write bytes from memory","api":true,"impl":"11FE"},
+    "0118": {"name":"DOS_BYTE_READ","title":"DOS BYTE READ: read one byte","api":true,"impl":"11A8"},
+    "011B": {"name":"DOS_BYTE_WRITE","title":"DOS BYTE WRITE: write one byte","api":true,"impl":"1298"},
+    "011E": {"name":"DOS_CATALOG","title":"DOS CATALOG: catalogue a disc","api":true,"impl":"0A19"},
+    "0121": {"name":"DOS_FREE_SPACE","title":"DOS FREE SPACE: free space on a disc","api":true,"impl":"08F2"},
+    "0124": {"name":"DOS_DELETE","title":"DOS DELETE: erase files","api":true,"impl":"0924"},
+    "0127": {"name":"DOS_RENAME","title":"DOS RENAME: rename a file","api":true,"impl":"096F"},
+    "012A": {"name":"DOS_BOOT","title":"DOS BOOT: boot an operating system or program","api":true,"impl":"1ACE"},
+    "012D": {"name":"DOS_SET_DRIVE","title":"DOS SET DRIVE: set or get the default drive","api":true,"impl":"090F"},
+    "0130": {"name":"DOS_SET_USER","title":"DOS SET USER: set or get the default user","api":true,"impl":"08FC"},
+    "0133": {"name":"DOS_GET_POSITION","title":"DOS GET POSITION: get the file pointer","api":true,"impl":"1070"},
+    "0136": {"name":"DOS_SET_POSITION","title":"DOS SET POSITION: set the file pointer","api":true,"impl":"108C"},
+    "0139": {"name":"DOS_GET_EOF","title":"DOS GET EOF: get the file length","api":true,"impl":"1079"},
+    "013C": {"name":"DOS_GET_1346","title":"DOS GET 1346: get the cache and RAM disc layout","api":true,"impl":"01D8"},
+    "013F": {"name":"DOS_SET_1346","title":"DOS SET 1346: change the cache and RAM disc layout","api":true,"impl":"01DE"},
+    "0142": {"name":"DOS_FLUSH","title":"DOS FLUSH: write all changes to disc","api":true,"impl":"05C2"},
+    "0145": {"name":"DOS_SET_ACCESS","title":"DOS SET ACCESS: change an open file's access mode","api":true,"impl":"08C3"},
+    "0148": {"name":"DOS_SET_ATTRIBUTES","title":"DOS SET ATTRIBUTES: change files' attributes","api":true,"impl":"0959"},
+    "014B": {"name":"DOS_OPEN_DRIVE","title":"DOS OPEN DRIVE: open a whole drive as one file","api":true,"impl":"0706"},
+    "014E": {"name":"DOS_SET_MESSAGE","title":"DOS SET MESSAGE: turn error messages on or off","api":true,"impl":"02E8"},
+    "0151": {"name":"DOS_REF_XDPB","title":"DOS REF XDPB: point at a drive's XDPB","api":true,"impl":"1847"},
+    "0154": {"name":"DOS_MAP_B","title":"DOS MAP B: choose which unit B: is","api":true,"impl":"1943"},
+    "0157": {"name":"DD_INTERFACE","title":"DD INTERFACE: is there a disc interface?","api":true,"impl":"1F27"},
+    "015A": {"name":"DD_INIT","title":"DD INIT: start the disc driver","api":true,"impl":"1F32"},
+    "015D": {"name":"DD_SETUP","title":"DD SETUP: set the drive timings","api":true,"impl":"1F47"},
+    "0160": {"name":"DD_SET_RETRY","title":"DD SET RETRY: set the number of tries","api":true,"impl":"1E7C"},
+    "0163": {"name":"DD_READ_SECTOR","title":"DD READ SECTOR: read a sector","api":true,"impl":"1BFF"},
+    "0166": {"name":"DD_WRITE_SECTOR","title":"DD WRITE SECTOR: write a sector","api":true,"impl":"1C0D"},
+    "0169": {"name":"DD_CHECK_SECTOR","title":"DD CHECK SECTOR: compare a sector with memory","api":true,"impl":"1C16"},
+    "016C": {"name":"DD_FORMAT","title":"DD FORMAT: format a track","api":true,"impl":"1C24"},
+    "016F": {"name":"DD_READ_ID","title":"DD READ ID: read a sector ID","api":true,"impl":"1C36"},
+    "0172": {"name":"DD_TEST_UNSUITABLE","title":"DD TEST UNSUITABLE: can this disc be written in this drive?","api":true,"impl":"1E65"},
+    "0175": {"name":"DD_LOGIN","title":"DD LOGIN: identify a disc's format","api":true,"impl":"1C80"},
+    "0178": {"name":"DD_SEL_FORMAT","title":"DD SEL FORMAT: set up an XDPB for a standard format","api":true,"impl":"1CDB"},
+    "017B": {"name":"DD_ASK_1","title":"DD ASK 1: is there a second drive?","api":true,"impl":"1EDD"},
+    "017E": {"name":"DD_DRIVE_STATUS","title":"DD DRIVE STATUS: get drive status (ST3)","api":true,"impl":"1EE9"},
+    "0181": {"name":"DD_EQUIPMENT","title":"DD EQUIPMENT: what sort of drive is it?","api":true,"impl":"1E75"},
+    "0184": {"name":"DD_ENCODE","title":"DD ENCODE: set the copy protection hook","api":true,"impl":"1BDA"},
+    "0187": {"name":"DD_L_XDPB","title":"DD L XDPB: build an XDPB from a disc specification","api":true,"impl":"1CEE"},
+    "018A": {"name":"DD_L_DPB","title":"DD L DPB: build a DPB from a disc specification","api":true,"impl":"1D30"},
+    "018D": {"name":"DD_L_SEEK","title":"DD L SEEK: seek to a track","api":true,"impl":"1F76"},
+    "0190": {"name":"DD_L_READ","title":"DD L READ: send a raw read command","api":true,"impl":"20C3"},
+    "0193": {"name":"DD_L_WRITE","title":"DD L WRITE: send a raw write command","api":true,"impl":"20CC"},
+    "0196": {"name":"DD_L_ON_MOTOR","title":"DD L ON MOTOR: turn the motor on and wait","api":true,"impl":"212B"},
+    "0199": {"name":"DD_L_T_OFF_MOTOR","title":"DD L T OFF MOTOR: start the motor-off countdown","api":true,"impl":"2150"},
+    "019C": {"name":"DD_L_OFF_MOTOR","title":"DD L OFF MOTOR: turn the motor off now","api":true,"impl":"2164"},
+    "019F": {
+      "name": "DOS_INITIALISE_R",
+      "title": "Start +3DOS (DOS INITIALISE)",
+      "desc": [
+        "Clears all +3DOS workspace, looks for the disc interface, then builds the cache, the RAM disc and the default drive.",
+        "With an interface the 128 buffers are split as cache 0-7 and RAM disc 8-127. Without one the RAM disc takes the lot."
+      ],
+      "out": [
+        "Carry set if OK"
+      ]
+    },
+    "01CD": {
+      "name": "DOS_VERSION_R",
+      "title": "Get the version number (DOS VERSION)",
+      "desc": [
+        "Reports issue 1, version 0. The manual says V1.0 uses the older ALERT interface, where the reply is the key character; ASK_ALERT confirms that is what this ROM implements."
+      ],
+      "out": [
+        "D = issue (1)",
+        "E = version (0)"
+      ]
+    },
+    "01D8": {
+      "name": "DOS_GET_1346_R",
+      "title": "Get the cache and RAM disc layout (DOS GET 1346)",
+      "out": [
+        "D, E = first cache buffer, number of cache buffers",
+        "H, L = first RAM disc buffer, number of RAM disc buffers"
+      ]
+    },
+    "01DE": {
+      "name": "DOS_SET_1346_R",
+      "title": "Change the cache and RAM disc layout (DOS SET 1346)",
+      "desc": [
+        "Each area is rebuilt only if its setting actually changes. Rebuilding the RAM disc erases it.",
+        "Files open on other drives are not checked for, and their buffer pointers go stale: see the bug list."
+      ],
+      "in": [
+        "D, E = first cache buffer, number of cache buffers",
+        "H, L = first RAM disc buffer, number of RAM disc buffers"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "01FB": {
+      "name": "LDIR_PAGED",
+      "title": "LDIR with page A switched in",
+      "desc": [
+        "Safe with a zero count, unlike a bare LDIR."
+      ],
+      "in": [
+        "A = RAM page for C000h",
+        "BC, DE, HL as for LDIR"
+      ]
+    },
+    "0207": {
+      "name": "SET_PAGE",
+      "title": "Switch a RAM page in at C000h",
+      "desc": [
+        "Called in pairs: the previous page comes back in A, so a second call undoes the first.",
+        "The LD A,R / JP PO idiom restores the caller's interrupt state, but suffers the NMOS Z80 IFF2 race: see the bug list."
+      ],
+      "in": [
+        "A = page required (0-7)"
+      ],
+      "out": [
+        "A = previous page; F corrupt; all else preserved"
+      ]
+    },
+    "022B": {
+      "name": "BUFFER_ADDR",
+      "title": "Find a sector buffer in pages 1/3/4/6",
+      "desc": [
+        "Turns a buffer number into a page and address. The sequence 1, 3, 4, 6 gives the documented name \"1346\"."
+      ],
+      "in": [
+        "A = buffer number 0-127"
+      ],
+      "out": [
+        "A = page (1, 3, 4 or 6)",
+        "HL = address C000h-FE00h"
+      ]
+    },
+    "023D": {
+      "name": "COPY_PAGED",
+      "title": "Copy between two RAM pages",
+      "desc": [
+        "Works in three stages: the part of the destination below C000h, the part of the source below C000h, then whatever is left (both ends paged) through the bounce buffer."
+      ],
+      "in": [
+        "C:HL = source page and address",
+        "B:DE = destination page and address",
+        "IX = byte count"
+      ],
+      "out": [
+        "HL, DE advanced; IX = 0 after a cross-page copy"
+      ]
+    },
+    "0273": {
+      "name": "SWAP_BOUNCE",
+      "title": "Save or restore the bounce buffer area",
+      "in": [
+        "Carry clear = save, set = restore",
+        "Page 7 switched in"
+      ]
+    },
+    "0288": {
+      "name": "BOUNCE_COPY",
+      "title": "Copy IX bytes in 32-byte hops",
+      "in": [
+        "C:HL = source, B:DE = destination, IX = count"
+      ]
+    },
+    "02C4": {
+      "name": "SPLIT_C000",
+      "title": "Measure the part of a block below C000h",
+      "in": [
+        "DE = block address",
+        "IX = length"
+      ],
+      "out": [
+        "BC = bytes below C000h",
+        "IX = length still to do"
+      ]
+    },
+    "02E8": {
+      "name": "DOS_SET_MESSAGE_R",
+      "title": "Turn error messages on or off (DOS SET MESSAGE)",
+      "in": [
+        "A = 0 to disable, FFh to enable",
+        "HL = address of the ALERT routine"
+      ],
+      "out": [
+        "HL = previous ALERT routine (0 if none)"
+      ]
+    },
+    "02F7": {
+      "name": "REPORT_ERROR",
+      "title": "Offer Retry / Ignore / Cancel",
+      "desc": [
+        "Calls the user's ALERT routine if there is one. The reply is mapped through two parallel tables so upper and lower case both work."
+      ],
+      "in": [
+        "A = error number 0-9",
+        "C = drive letter, D = logical track, E = logical sector"
+      ],
+      "out": [
+        "Carry set, Z = retry",
+        "Carry set, NZ = ignore",
+        "Carry clear, NZ = cancel (or no ALERT routine); A = error number"
+      ]
+    },
+    "0332": {
+      "name": "ASK_ALERT",
+      "title": "Jump to the user's ALERT routine",
+      "desc": [
+        "Passes DE = reply list and HL = message, and expects the key character back in A: the V1.0 interface in the manual."
+      ]
+    },
+    "0338": {
+      "name": "MSG_CHANGE_DISK",
+      "title": "Build 'Please put the disk for x: ...'",
+      "in": [
+        "C = drive letter"
+      ],
+      "out": [
+        "HL = message"
+      ]
+    },
+    "033A": {
+      "name": "BUILD_MESSAGE",
+      "title": "Expand a message into MSG_BUF",
+      "in": [
+        "A = message number",
+        "C = drive letter, D = track, E = sector"
+      ],
+      "out": [
+        "HL = message, FFh-terminated"
+      ]
+    },
+    "0349": {
+      "name": "EXPAND_TOKEN",
+      "title": "Expand message number A",
+      "desc": [
+        "Recursive: a byte with bit 7 set inside a message is itself a message number, except for the three markers FEh, FDh and FCh."
+      ]
+    },
+    "0365": {"name":"PUT_MSG_CHAR","title":"Output one message byte"},
+    "0392": {
+      "name": "PUT_DIGIT",
+      "title": "Output one decimal digit",
+      "in": [
+        "HL = value, BC = minus the power of ten",
+        "D = 0 while leading zeros are being suppressed, else '0'"
+      ],
+      "out": [
+        "HL = remainder"
+      ]
+    },
+    "03A8": {"name":"PUT_CHAR","title":"Append A to the message buffer"},
+    "04D9": {
+      "name": "SHR_DE",
+      "title": "DE = DE >> A",
+      "in": [
+        "A = shift count (0 allowed)"
+      ]
+    },
+    "04E3": {
+      "name": "SHL_DE",
+      "title": "DE = DE << A",
+      "in": [
+        "A = shift count (0 allowed)"
+      ]
+    },
+    "04EC": {"name":"JP_HL","title":"Call through HL"},
+    "04ED": {"name":"UPPER_CASE","title":"Convert A to upper case"},
+    "0500": {
+      "name": "INIT_DEFAULT_DRIVE",
+      "title": "Choose the default drive",
+      "desc": [
+        "Tail of DOS INITIALISE. Picks the first drive that exists: A: on a +3, M: with no interface."
+      ]
+    },
+    "0514": {
+      "name": "FCB_FOR_READ",
+      "title": "Find an FCB open for reading",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, BC = FCB",
+        "Carry clear, A = 29 if not open for reading"
+      ]
+    },
+    "051C": {
+      "name": "FCB_FOR_WRITE",
+      "title": "Find an FCB open for writing",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, BC = FCB",
+        "Carry clear, A = 29 if not open for writing"
+      ]
+    },
+    "0525": {
+      "name": "FCB_OPEN",
+      "title": "Find the FCB of an open file",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, BC = FCB, A = access bits",
+        "Carry clear, A = 21 (bad number) or 29 (not open)"
+      ]
+    },
+    "052F": {
+      "name": "FCB_NEW",
+      "title": "Claim and clear the FCB of a closed file",
+      "desc": [
+        "Reports 29, \"file number not open\", when the number is in fact already open."
+      ],
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, BC = cleared FCB",
+        "Carry clear, A = 21 or 29"
+      ]
+    },
+    "054B": {
+      "name": "FCB_ADDRESS",
+      "title": "Convert a file number to an FCB address",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, BC = FCB, A = access byte",
+        "Carry clear, A = 21"
+      ]
+    },
+    "0569": {
+      "name": "CHECK_UNSHARED",
+      "title": "Check a file is not open elsewhere",
+      "desc": [
+        "Used by erase, rename and set attributes. Zeroing the access byte while testing means that no kind of sharing is tolerated."
+      ],
+      "in": [
+        "BC = FCB"
+      ],
+      "out": [
+        "As CHECK_CLASH"
+      ]
+    },
+    "0579": {
+      "name": "CHECK_CLASH",
+      "title": "Check for conflicting open files",
+      "desc": [
+        "Compares this FCB with all 18 (16 user files and 2 temporaries). A whole-drive FCB (user 22h) clashes with everything on that drive.",
+        "Only the new request's sharing bit is tested against files already open, never the reverse: see the bug list."
+      ],
+      "in": [
+        "BC = FCB"
+      ],
+      "out": [
+        "Carry set if no conflict",
+        "Carry clear, A = 30 on a conflict"
+      ]
+    },
+    "05C2": {
+      "name": "DOS_FLUSH_R",
+      "title": "Write all changes to disc (DOS FLUSH)",
+      "in": [
+        "A = drive letter"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "05C9": {
+      "name": "FLUSH_DRIVE_FILES",
+      "title": "Flush every open file on a drive",
+      "in": [
+        "IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "05F0": {
+      "name": "DETACH_FROM_BUFFER",
+      "title": "Detach files from a cached sector",
+      "desc": [
+        "Called before a cache buffer is reused. An FCB that points straight into the buffer hands back its changes and forgets the address."
+      ],
+      "in": [
+        "D = drive letter, HL = sector"
+      ]
+    },
+    "062D": {
+      "name": "DOS_OPEN_R",
+      "title": "Create or open a file (DOS OPEN)",
+      "desc": [
+        "Looks for the file, then follows the open action (it exists) or the create action (it does not). Actions 3 and 4 get the old file out of the way and carry on into the create action."
+      ],
+      "in": [
+        "B = file number, C = access mode",
+        "D = create action (0 error, 1 create with header, 2 create without)",
+        "E = open action (0 error, 1 open and read header, 2 open and ignore header, 3 back up then create, 4 erase then create)",
+        "HL = filename, no wildcards"
+      ],
+      "out": [
+        "Carry set, Z = created; carry set, NZ = opened an existing file",
+        "Carry clear, A = error"
+      ]
+    },
+    "069D": {
+      "name": "MARK_OPEN",
+      "title": "Mark an FCB open",
+      "in": [
+        "BC = FCB, IX = XDPB"
+      ],
+      "out": [
+        "AF preserved"
+      ]
+    },
+    "06A9": {
+      "name": "CREATE_ENTRY",
+      "title": "Create a directory entry for a new file",
+      "in": [
+        "BC = FCB with name filled in"
+      ]
+    },
+    "06C4": {
+      "name": "OPEN_ENTRY",
+      "title": "Open the existing directory entry",
+      "desc": [
+        "Meant to refuse write access to a read-only file, but tests the wrong byte: see the bug list."
+      ],
+      "in": [
+        "BC = FCB"
+      ]
+    },
+    "06E0": {
+      "name": "ERASE_BAK",
+      "title": "Erase the .BAK file that a backup will replace",
+      "desc": [
+        "Runs before anything checks that the main file can be renamed, so a failure further on has already cost the old backup."
+      ]
+    },
+    "0706": {
+      "name": "DOS_OPEN_DRIVE_R",
+      "title": "Open a whole drive as one file (DOS OPEN DRIVE)",
+      "desc": [
+        "Presents the whole disc as one file. The drive is not logged in first, so the length comes from whatever the XDPB held: see the bug list."
+      ],
+      "in": [
+        "A = drive letter, B = file number, C = access mode"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "0740": {
+      "name": "DOS_CLOSE_R",
+      "title": "Close a file (DOS CLOSE)",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set if OK, else A = error (and the file stays open)"
+      ]
+    },
+    "074C": {
+      "name": "FLUSH_FILE",
+      "title": "Write everything outstanding for one file",
+      "desc": [
+        "Data goes out before the directory entry that describes it."
+      ],
+      "in": [
+        "BC = FCB, IX = XDPB"
+      ]
+    },
+    "0761": {
+      "name": "DOS_ABANDON_R",
+      "title": "Abandon a file without saving it (DOS ABANDON)",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "0797": {
+      "name": "UPDATE_HEADER",
+      "title": "Rewrite the header before closing",
+      "in": [
+        "BC = FCB"
+      ]
+    },
+    "07AF": {"name":"WRITE_HEADER_FIELDS","title":"Write the length, BASIC data and checksum"},
+    "07D2": {"name":"WRITE_BYTES","title":"Write E bytes from HL to the file"},
+    "07DC": {"name":"WRITE_NEW_HEADER","title":"Write a blank header to a new file"},
+    "0801": {
+      "name": "READ_HEADER",
+      "title": "Read and check the +3DOS header",
+      "desc": [
+        "Falls back on treating the file as headerless if the signature, issue, version or checksum is wrong."
+      ]
+    },
+    "0859": {
+      "name": "SIZE_FROM_DIR",
+      "title": "Work out a file's length from its directory entries",
+      "desc": [
+        "Used when there is no header, so the answer is a multiple of 128. EOF_MAX should start at zero, but its low byte is never cleared: see the bug list."
+      ],
+      "in": [
+        "BC = FCB"
+      ]
+    },
+    "088D": {"name":"CB_MAX_EXTENT","title":"Directory callback: keep the highest extent end"},
+    "08B1": {
+      "name": "DOS_REF_HEAD_R",
+      "title": "Point at a file's header data (DOS REF HEAD)",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, IX = 8-byte header area in page 7; Z if the file has no header",
+        "Carry clear, A = error"
+      ]
+    },
+    "08C3": {
+      "name": "DOS_SET_ACCESS_R",
+      "title": "Change an open file's access mode (DOS SET ACCESS)",
+      "desc": [
+        "Flushes under the old access mode, then tries the new one."
+      ],
+      "in": [
+        "B = file number, C = access mode"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "08F2": {
+      "name": "DOS_FREE_SPACE_R",
+      "title": "Free space on a disc (DOS FREE SPACE)",
+      "in": [
+        "A = drive letter"
+      ],
+      "out": [
+        "Carry set, HL = free space in K"
+      ]
+    },
+    "08FC": {
+      "name": "DOS_SET_USER_R",
+      "title": "Set or get the default user (DOS SET USER)",
+      "in": [
+        "A = user 0-15, or FFh to ask"
+      ],
+      "out": [
+        "A = default user"
+      ]
+    },
+    "090F": {
+      "name": "DOS_SET_DRIVE_R",
+      "title": "Set or get the default drive (DOS SET DRIVE)",
+      "in": [
+        "A = drive letter, or FFh to ask"
+      ],
+      "out": [
+        "A = default drive"
+      ]
+    },
+    "0924": {
+      "name": "DOS_DELETE_R",
+      "title": "Erase files (DOS DELETE)",
+      "in": [
+        "HL = filename, wildcards allowed"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "092E": {
+      "name": "ERASE_MATCHING",
+      "title": "Erase every file matching an FCB",
+      "in": [
+        "BC = FCB"
+      ]
+    },
+    "093B": {
+      "name": "CB_ERASE",
+      "title": "Directory callback: erase one entry",
+      "desc": [
+        "Stops the whole scan with error 28 on a read-only file. Entries already erased then sit unwritten in the cache: see the bug list."
+      ]
+    },
+    "0959": {
+      "name": "DOS_SET_ATTRIBUTES_R",
+      "title": "Change files' attributes (DOS SET ATTRIBUTES)",
+      "in": [
+        "D = attributes to set, E = attributes to clear",
+        "HL = filename, wildcards allowed"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "096F": {
+      "name": "DOS_RENAME_R",
+      "title": "Rename a file (DOS RENAME)",
+      "in": [
+        "HL = old name, DE = new name"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "0983": {"name":"RENAME_FCB","title":"Rename the file in BC to the name in FCB_TMP1"},
+    "09A7": {
+      "name": "SCAN_UNSHARED",
+      "title": "Check sharing, then scan",
+      "in": [
+        "HL = callback, BC = FCB"
+      ]
+    },
+    "09AD": {
+      "name": "SCAN_AND_FLUSH",
+      "title": "Scan the directory, then write the changes",
+      "in": [
+        "HL = callback, BC = FCB"
+      ],
+      "out": [
+        "Carry clear, A = 23 if nothing matched"
+      ]
+    },
+    "09BF": {"name":"CB_ATTRIB","title":"Directory callback: change attributes"},
+    "09D8": {
+      "name": "APPLY_ATTRIBS",
+      "title": "Set or clear a mask of attribute bits",
+      "in": [
+        "A = mask (bit 6 = f1 ... bit 3 = f4, bit 2 = t1 ... bit 0 = t3)",
+        "C = FFh to set, 0 to clear",
+        "HL = directory entry"
+      ]
+    },
+    "09E5": {"name":"APPLY_ATTR_RUN","title":"Apply B attribute bits"},
+    "09F4": {
+      "name": "CB_RENAME",
+      "title": "Directory callback: rename one entry",
+      "desc": [
+        "Copies 11 plain name bytes, so every attribute bit of the renamed file is lost."
+      ]
+    },
+    "0A19": {
+      "name": "DOS_CATALOG_R",
+      "title": "Catalogue a disc (DOS CATALOG)",
+      "desc": [
+        "The count returned includes the preloaded entry 0, so an empty disc gives B = 1. The manual says 0 to n."
+      ],
+      "in": [
+        "B = buffer size in entries, C = filter (bit 0 = include system files)",
+        "DE = buffer, entry 0 preloaded; HL = filename pattern"
+      ],
+      "out": [
+        "Carry set, B = entries in use including entry 0",
+        "Carry clear, A = error"
+      ]
+    },
+    "0A3D": {"name":"CB_CATALOG","title":"Directory callback: add one entry to the list"},
+    "0A45": {"name":"CATALOG_ENTRY","title":"Slot one directory entry into the list"},
+    "0AC9": {
+      "name": "COMPARE_NAMES",
+      "title": "Compare a directory name with a list name",
+      "in": [
+        "HL = directory entry, DE = list entry"
+      ],
+      "out": [
+        "Carry set if the list name sorts first; Z if equal"
+      ]
+    },
+    "0ADF": {
+      "name": "PARSE_NAME",
+      "title": "Parse a filename, refusing wildcards",
+      "in": [
+        "HL = filename, FFh-terminated; BC = FCB"
+      ],
+      "out": [
+        "Carry set if OK, else A = 20 (bad filename)"
+      ]
+    },
+    "0AF5": {
+      "name": "PARSE_PATTERN",
+      "title": "Parse a filename, allowing wildcards",
+      "in": [
+        "HL = filename, FFh-terminated; BC = FCB"
+      ]
+    },
+    "0AF8": {"name":"PARSE_USER_DRIVE","title":"Parse the part before the colon"},
+    "0B02": {
+      "name": "PARSE_USER",
+      "title": "Parse a one or two digit user number",
+      "desc": [
+        "Returns carry clear both for \"no digits\" and for \"number too big\", and the caller cannot tell them apart: see the bug list."
+      ]
+    },
+    "0B21": {"name":"PARSE_DRIVE","title":"Parse a drive letter"},
+    "0B38": {
+      "name": "IS_DIGIT",
+      "title": "Is A a decimal digit?",
+      "out": [
+        "Carry set, A = 0-9 if so"
+      ]
+    },
+    "0B3F": {
+      "name": "PARSE_FCB",
+      "title": "Parse a filename into an FCB",
+      "out": [
+        "Carry set if OK, else A = 20 (bad filename)"
+      ]
+    },
+    "0B47": {"name":"PARSE_BODY","title":"Do the parsing"},
+    "0B96": {
+      "name": "PARSE_FIELD",
+      "title": "Parse a name or type field",
+      "in": [
+        "E = field length, BC = destination, A = first character"
+      ]
+    },
+    "0BBE": {"name":"FILL_CHARS","title":"Store E copies of A at BC"},
+    "0BC5": {"name":"NEXT_NONSPACE","title":"Move on, then skip spaces"},
+    "0BC9": {"name":"SKIP_SPACES","title":"Skip spaces from the current character"},
+    "0BD3": {
+      "name": "NEXT_CHAR",
+      "title": "Fetch the next character",
+      "out": [
+        "Carry set, A = upper-case character; Z if it is a space",
+        "Carry clear, Z at the end of the name"
+      ]
+    },
+    "0BD8": {"name":"THIS_CHAR","title":"Fetch the current character"},
+    "0BE5": {
+      "name": "IN_LIST",
+      "title": "Is A in the list at HL?",
+      "out": [
+        "Carry set if so"
+      ]
+    },
+    "0C20": {
+      "name": "LOGIN_FCB",
+      "title": "Log in the drive an FCB refers to",
+      "in": [
+        "BC = FCB"
+      ],
+      "out": [
+        "Carry set, IX = XDPB; else A = error"
+      ]
+    },
+    "0C27": {
+      "name": "LOGIN_DRIVE",
+      "title": "Log in a drive if it needs it",
+      "in": [
+        "A = drive letter"
+      ],
+      "out": [
+        "Carry set, IX = XDPB; else A = error"
+      ]
+    },
+    "0C61": {"name":"CB_LOGIN","title":"Directory callback: note one entry"},
+    "0C67": {"name":"LOGIN_ENTRY","title":"Count a free entry or claim its blocks"},
+    "0C74": {"name":"RESET_DIR_LIMIT","title":"Set the scan limit to the last directory entry"},
+    "0C81": {
+      "name": "EXTENT_FOR_READ",
+      "title": "Get the extent holding a record, for reading",
+      "in": [
+        "DE = record number, BC = FCB"
+      ]
+    },
+    "0C8B": {
+      "name": "LOAD_EXTENT",
+      "title": "Load extent HL into the FCB",
+      "in": [
+        "H = extent, L = S2 (512K module)"
+      ],
+      "out": [
+        "Carry clear, A = 25 if there is no such extent"
+      ]
+    },
+    "0CA8": {
+      "name": "EXTENT_FOR_WRITE",
+      "title": "Get the extent holding a record, creating it if needed",
+      "in": [
+        "DE = record number, BC = FCB"
+      ]
+    },
+    "0CBE": {"name":"OPEN_OR_CREATE_EXTENT","title":"Load extent HL, or create it"},
+    "0CCA": {
+      "name": "WRITE_EXTENT",
+      "title": "Write the FCB's directory entry if it has changed",
+      "desc": [
+        "The result of the disc write is thrown away and success is always reported: see the bug list."
+      ],
+      "in": [
+        "BC = FCB"
+      ]
+    },
+    "0D19": {
+      "name": "IS_CURRENT_EXTENT",
+      "title": "Is a record in the FCB's current extent?",
+      "in": [
+        "DE = record number, BC = FCB"
+      ],
+      "out": [
+        "Carry set if so; H = extent, L = S2 for the record"
+      ]
+    },
+    "0D4A": {
+      "name": "FETCH_ENTRY",
+      "title": "Copy a file's directory entry into its FCB",
+      "out": [
+        "Carry clear, A = 25 if not found"
+      ]
+    },
+    "0D60": {
+      "name": "CB_MATCH_EXTENT",
+      "title": "Directory callback: match name and extent",
+      "out": [
+        "Z on a match"
+      ]
+    },
+    "0D84": {"name":"MATCH_NAME_XFCB","title":"Match a name, including its password entry"},
+    "0D8A": {
+      "name": "MATCH_NAME",
+      "title": "Match user, name and type",
+      "in": [
+        "BC = FCB, HL = directory entry"
+      ],
+      "out": [
+        "Z on a match, carry set"
+      ]
+    },
+    "0D97": {"name":"COMPARE_PATTERN","title":"Compare 11 characters, allowing '?'"},
+    "0DAE": {
+      "name": "SCAN_DIR",
+      "title": "Call a routine for each directory entry",
+      "desc": [
+        "The engine behind every directory operation. Each entry is copied to DIR_ENTRY in page 7 for the callback to examine.",
+        "Callback protocol: carry clear = stop with an error; carry set and Z = stop, found; carry set and NZ = carry on."
+      ],
+      "in": [
+        "HL = callback, BC and IX passed through"
+      ],
+      "out": [
+        "Carry clear = error; Z = stopped on a match; NZ = reached the end",
+        "HL = DIR_ENTRY, DE = entry number"
+      ]
+    },
+    "0DED": {"name":"CALL_CALLBACK","title":"Enter the callback with HL = DIR_ENTRY"},
+    "0DF5": {
+      "name": "NEXT_ENTRY",
+      "title": "Move on to the next entry",
+      "out": [
+        "Carry set once past the last entry in use"
+      ]
+    },
+    "0DFF": {
+      "name": "READ_DIR_SECTOR",
+      "title": "Fetch a directory sector and check it",
+      "desc": [
+        "Compares each sector's checksum with the one stored at login. A mismatch with files open means the disc was swapped, so the user is asked to put it back."
+      ],
+      "in": [
+        "DE = entry number"
+      ],
+      "out": [
+        "Carry set, A = page, HL = address"
+      ]
+    },
+    "0E34": {
+      "name": "PUT_DIR_ENTRY",
+      "title": "Copy DIR_ENTRY back to its cached sector",
+      "in": [
+        "DE = entry number"
+      ],
+      "out": [
+        "Carry set if OK"
+      ]
+    },
+    "0E6A": {
+      "name": "ENTRY_ADDRESS",
+      "title": "Address of an entry within its sector",
+      "in": [
+        "HL = sector, A = entry number"
+      ],
+      "out": [
+        "HL = entry; DE = DIR_ENTRY; IX = 32"
+      ]
+    },
+    "0E7D": {
+      "name": "DIR_CHECKSUM",
+      "title": "Checksum a directory sector",
+      "in": [
+        "B:HL = sector in memory, DE = sector number"
+      ],
+      "out": [
+        "Carry set if outside the checked area",
+        "Carry clear, A = checksum, HL = its place in the vector"
+      ]
+    },
+    "0EBE": {
+      "name": "CHECK_READ_ONLY",
+      "title": "Test the read-only attribute",
+      "in": [
+        "HL = directory entry (or an FCB)"
+      ],
+      "out": [
+        "Carry set if writable, else A = 28"
+      ]
+    },
+    "0ECC": {"name":"INIT_ALLOCATION","title":"Clear the bitmap, then claim the directory"},
+    "0EE9": {
+      "name": "MARK_BLOCK",
+      "title": "Mark a block as used or free",
+      "in": [
+        "DE = block number, C = FFh to claim, 0 to free"
+      ]
+    },
+    "0F0D": {
+      "name": "ALLOCATE_BLOCK",
+      "title": "Find and claim a free block",
+      "in": [
+        "BC = FCB"
+      ],
+      "out": [
+        "Carry set, DE = block; else A = 26 (disc full)"
+      ]
+    },
+    "0F40": {"name":"FREE_FCB_BLOCKS","title":"Free every block listed in an FCB"},
+    "0F43": {
+      "name": "MARK_ENTRY_BLOCKS",
+      "title": "Mark every block listed in an entry",
+      "in": [
+        "HL = entry, A = FFh to claim, 0 to free"
+      ]
+    },
+    "0F75": {
+      "name": "ENTRY_SIZE",
+      "title": "Disc space used by one entry",
+      "in": [
+        "HL = directory entry"
+      ],
+      "out": [
+        "HL = size in K"
+      ]
+    },
+    "0FA9": {
+      "name": "COUNT_FREE",
+      "title": "Count free space",
+      "in": [
+        "IX = XDPB"
+      ],
+      "out": [
+        "HL = free space in K"
+      ]
+    },
+    "0FC9": {
+      "name": "ALLOCATION_VECTOR",
+      "title": "Get the bitmap address and last block number",
+      "out": [
+        "HL = bitmap, DE = DSM"
+      ]
+    },
+    "0FD6": {
+      "name": "NEW_EXTENT",
+      "title": "Reserve a directory slot for a new extent",
+      "desc": [
+        "Only counts the slot. Nothing is chosen or written until WRITE_EXTENT."
+      ],
+      "out": [
+        "Carry set if OK, else A = 27 (directory full)"
+      ]
+    },
+    "0FF6": {
+      "name": "FIND_FREE_ENTRY",
+      "title": "Find an unused directory entry",
+      "out": [
+        "Carry set, DE = entry number; else A = 32"
+      ]
+    },
+    "1033": {"name":"CB_UNUSED","title":"Directory callback: stop at an unused entry"},
+    "1038": {
+      "name": "UNRESERVE_ENTRY",
+      "title": "Forget a new entry that was never written",
+      "desc": [
+        "Should also set the 'does not exist' flag, so that a later write would create the entry again: see the bug list."
+      ]
+    },
+    "1040": {
+      "name": "COUNT_FREE_ENTRY",
+      "title": "One more free directory entry",
+      "out": [
+        "Carry set"
+      ]
+    },
+    "1049": {
+      "name": "FIND_DATE_STAMP",
+      "title": "Find the date-stamp fields for an entry",
+      "desc": [
+        "Entry 3 of each group of four holds date stamps (user 21h) on CP/M Plus discs. This looks for it next to HL, but HL points at the 32-byte copy in DIR_ENTRY, not into the sector: see the bug list."
+      ],
+      "in": [
+        "HL = DIR_ENTRY, DE = entry number"
+      ],
+      "out": [
+        "Z, HL = 10-byte stamp field, if there is one"
+      ]
+    },
+    "1070": {
+      "name": "DOS_GET_POSITION_R",
+      "title": "Get the file pointer (DOS GET POSITION)",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "E:HL = file pointer"
+      ]
+    },
+    "1074": {"name":"GET_POS","title":"Read the file pointer from an FCB"},
+    "1079": {
+      "name": "DOS_GET_EOF_R",
+      "title": "Get the file length (DOS GET EOF)",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "E:HL = end of file position"
+      ]
+    },
+    "108C": {
+      "name": "DOS_SET_POSITION_R",
+      "title": "Set the file pointer (DOS SET POSITION)",
+      "in": [
+        "B = file number, E:HL = file pointer"
+      ]
+    },
+    "1090": {"name":"SET_POS","title":"Set the file pointer in an FCB"},
+    "1099": {"name":"ADD_128_POS","title":"Move the file pointer on by one record"},
+    "109D": {
+      "name": "INC_POS",
+      "title": "Move the file pointer on by one byte",
+      "desc": [
+        "Clears the 'record ready' flag if the new position is in a different 128-byte record."
+      ]
+    },
+    "10CC": {
+      "name": "EXTEND_EOF",
+      "title": "Raise EOF to the file pointer if it has passed it",
+      "in": [
+        "BC = FCB"
+      ],
+      "out": [
+        "AF preserved"
+      ]
+    },
+    "10EA": {
+      "name": "DOS_READ_R",
+      "title": "Read bytes into memory (DOS READ)",
+      "in": [
+        "B = file number, C = page, DE = count (0 = 64K), HL = address"
+      ],
+      "out": [
+        "Carry set if OK; else A = error, DE = bytes not read"
+      ]
+    },
+    "1107": {"name":"READ_BLOCK","title":"Read, but no further than EOF"},
+    "1134": {"name":"READ_RUN","title":"Read DE+1 bytes"},
+    "1158": {
+      "name": "READ_ONE",
+      "title": "Read one byte to memory",
+      "out": [
+        "Z after the last byte"
+      ]
+    },
+    "1175": {"name":"READ_RECORD","title":"Read one 128-byte record to memory"},
+    "11A8": {
+      "name": "DOS_BYTE_READ_R",
+      "title": "Read one byte (DOS BYTE READ)",
+      "in": [
+        "B = file number"
+      ],
+      "out": [
+        "Carry set, C = byte, Z if it is 1Ah (soft EOF)",
+        "Carry clear, A = error"
+      ]
+    },
+    "11CB": {
+      "name": "GET_BYTE",
+      "title": "Read the byte at the file pointer",
+      "in": [
+        "BC = FCB"
+      ],
+      "out": [
+        "Carry set, A = byte; else A = error"
+      ]
+    },
+    "11FE": {
+      "name": "DOS_WRITE_R",
+      "title": "Write bytes from memory (DOS WRITE)",
+      "in": [
+        "B = file number, C = page, DE = count (0 = 64K), HL = address"
+      ],
+      "out": [
+        "Carry set if OK; else A = error, DE = bytes not written"
+      ]
+    },
+    "121E": {"name":"WRITE_BLOCK","title":"Write DE bytes"},
+    "1243": {
+      "name": "WRITE_ONE",
+      "title": "Write one byte from memory",
+      "out": [
+        "Z after the last byte"
+      ]
+    },
+    "1261": {"name":"WRITE_RECORD","title":"Write one 128-byte record from memory"},
+    "1298": {
+      "name": "DOS_BYTE_WRITE_R",
+      "title": "Write one byte (DOS BYTE WRITE)",
+      "in": [
+        "B = file number, C = byte"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "12A5": {
+      "name": "PUT_BYTE",
+      "title": "Write A at the file pointer",
+      "in": [
+        "A = byte, BC = FCB"
+      ]
+    },
+    "12DE": {
+      "name": "TEST_HEADER_SUM",
+      "title": "Check the header's checksum",
+      "out": [
+        "Z if it is right"
+      ]
+    },
+    "12E6": {"name":"WRITE_HEADER_SUM","title":"Store the header's checksum"},
+    "12F7": {
+      "name": "SUM_HEADER",
+      "title": "Add up the first 127 bytes of the file",
+      "out": [
+        "E = sum, D = byte 127, A = page, HL = address of byte 127"
+      ]
+    },
+    "132A": {
+      "name": "RELEASE_SECTOR",
+      "title": "Let go of the FCB's current sector",
+      "in": [
+        "BC = FCB"
+      ]
+    },
+    "134E": {"name":"LOCATE_FOR_WRITE","title":"Find the current record, allocating if needed"},
+    "135B": {"name":"MAP_WRITE","title":"Record to buffer, for writing"},
+    "1374": {"name":"MAP_READ","title":"Record to buffer, for reading"},
+    "137D": {
+      "name": "LOCATE_FOR_READ",
+      "title": "Find the current record",
+      "desc": [
+        "Common code: HL is the routine that maps a record to a buffer."
+      ]
+    },
+    "13D2": {"name":"GET_RECORD_NO","title":"DE = the FCB's current record number"},
+    "13DC": {
+      "name": "POS_TO_RECORD",
+      "title": "Record number = file pointer / 128",
+      "out": [
+        "Carry set, DE = record; else A = 34 (8 MB or more)"
+      ]
+    },
+    "13F0": {
+      "name": "MAP_BLOCK_WRITE",
+      "title": "Find the record's sector, allocating a block if needed",
+      "desc": [
+        "Avoids reading a sector from disc when all of it is new."
+      ]
+    },
+    "141D": {"name":"GET_BUFFER_Z","title":"Get a sector, reading it only if NZ"},
+    "1423": {"name":"MAP_BLOCK_READ","title":"Find the record's sector"},
+    "1431": {"name":"GET_BUFFER_OFFSET","title":"Get sector DE and add offset HL"},
+    "143C": {
+      "name": "BLOCK_TO_SECTOR",
+      "title": "Convert block and offset to a sector",
+      "in": [
+        "HL = block, DE = byte offset"
+      ],
+      "out": [
+        "DE = sector, HL = offset within it"
+      ]
+    },
+    "1459": {
+      "name": "FIND_BLOCK",
+      "title": "Look a record up in the FCB's block list",
+      "in": [
+        "DE = record, BC = FCB"
+      ],
+      "out": [
+        "Carry set, HL = block, DE = offset within the block",
+        "Carry clear, A = 25, HL = address of the empty slot"
+      ]
+    },
+    "1493": {"name":"SET_RECORD_COUNT","title":"Make DE the extent's last record"},
+    "14B0": {
+      "name": "IN_EXTENT",
+      "title": "Is record DE before the end of the extent?",
+      "out": [
+        "Carry set if so, else A = 25"
+      ]
+    },
+    "14C2": {
+      "name": "EXTENT_END",
+      "title": "Last record + 1 covered by an entry",
+      "in": [
+        "BC = FCB or directory entry"
+      ],
+      "out": [
+        "A:HL = record count"
+      ]
+    },
+    "14EB": {"name":"MAP_DRIVE","title":"Record to buffer, for a whole-drive file"},
+    "1530": {
+      "name": "GET_CACHE",
+      "title": "Report the cache's position and size",
+      "out": [
+        "D = first buffer, E = number of buffers"
+      ]
+    },
+    "1535": {
+      "name": "SET_CACHE",
+      "title": "Rebuild the cache somewhere else",
+      "desc": [
+        "Writes out dirty buffers, but not changes still held through an open file's direct pointer: see the bug list."
+      ],
+      "in": [
+        "D = first buffer, E = number wanted"
+      ]
+    },
+    "1539": {
+      "name": "INIT_CACHE",
+      "title": "Set up the buffer control blocks",
+      "in": [
+        "D = first buffer, E = number wanted (at most 15 are used)"
+      ]
+    },
+    "1582": {
+      "name": "FIND_BUFFER",
+      "title": "Look for a sector in the cache",
+      "in": [
+        "BC = sector, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, DE = control block, HL = previous",
+        "Carry clear, A = 33 if it is not there"
+      ]
+    },
+    "15A5": {
+      "name": "CLAIM_BUFFER",
+      "title": "Get a buffer for a sector",
+      "desc": [
+        "Takes a free one if possible; otherwise reuses the least recently used, writing it out first if dirty."
+      ],
+      "in": [
+        "BC = sector, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, DE = control block"
+      ]
+    },
+    "15DB": {
+      "name": "DETACH_BUFFER",
+      "title": "Make files let go of a buffer",
+      "in": [
+        "DE = control block"
+      ]
+    },
+    "15F4": {
+      "name": "READ_SECTOR",
+      "title": "Get a sector, reading it if necessary",
+      "in": [
+        "DE = sector, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, A = page, HL = address; else A = error"
+      ]
+    },
+    "160C": {
+      "name": "GET_SECTOR",
+      "title": "Get a buffer for a sector without reading it",
+      "desc": [
+        "For sectors about to be completely overwritten."
+      ]
+    },
+    "1624": {
+      "name": "MARK_DIRTY",
+      "title": "Mark a cached sector as changed",
+      "in": [
+        "DE = sector, BC = owner (an FCB, or 1 for the directory)"
+      ],
+      "out": [
+        "Carry set, A = page, HL = address; else A = 33"
+      ]
+    },
+    "1653": {
+      "name": "EXPIRE_DIRECTORY",
+      "title": "Drop cached directory sectors after 2 seconds",
+      "desc": [
+        "The disc may have been changed since, so the directory has to be read and checksummed again."
+      ]
+    },
+    "166C": {"name":"DROP_CLEAN","title":"Drop every clean buffer for a drive"},
+    "16A7": {
+      "name": "DROP_DRIVE",
+      "title": "Drop every buffer for a drive",
+      "desc": [
+        "Dirty buffers are dropped too, without being written."
+      ]
+    },
+    "16C6": {"name":"DROP_OWNER","title":"Drop every buffer belonging to an FCB"},
+    "16EC": {
+      "name": "WRITE_IF_DIRTY",
+      "title": "Write a buffer out if it is dirty",
+      "desc": [
+        "In fact writes every dirty buffer for that drive, in sector order, to save head movement."
+      ],
+      "in": [
+        "DE = control block"
+      ]
+    },
+    "1706": {"name":"FLUSH_CACHE","title":"Write out every dirty buffer"},
+    "1719": {
+      "name": "FLUSH_DRIVE",
+      "title": "Write a drive's dirty buffers in sector order",
+      "desc": [
+        "Repeatedly picks the lowest-numbered dirty sector, so the head sweeps one way."
+      ],
+      "in": [
+        "IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "173A": {
+      "name": "NEXT_DIRTY",
+      "title": "Find a dirty buffer at or below sector BC",
+      "out": [
+        "NZ, DE = control block, BC = its sector"
+      ]
+    },
+    "1762": {"name":"WRITE_BUFFER","title":"Write one buffer to disc"},
+    "1778": {"name":"READ_BUFFER","title":"Read one buffer from disc"},
+    "1785": {
+      "name": "BUFFER_PARAMS",
+      "title": "Set up a driver call from a control block",
+      "in": [
+        "DE = control block"
+      ],
+      "out": [
+        "B = page, HL = address, D = track, E = sector"
+      ]
+    },
+    "1798": {"name":"FIRST_FREE","title":"Look at the head of the free list"},
+    "179B": {
+      "name": "NEXT_BCB",
+      "title": "Follow a list link",
+      "in": [
+        "HL = link"
+      ],
+      "out": [
+        "DE = next control block; Z at the end of the list; carry set"
+      ]
+    },
+    "17A3": {
+      "name": "IS_LAST_BCB",
+      "title": "Is DE the last in its list?",
+      "out": [
+        "Z if so"
+      ]
+    },
+    "17AA": {
+      "name": "FREE_BUFFER",
+      "title": "Move a control block to the free list",
+      "in": [
+        "DE = control block, HL = previous"
+      ]
+    },
+    "17B2": {"name":"USE_BUFFER","title":"Move a control block to the front of the in-use list"},
+    "17C3": {"name":"UNLINK","title":"Take a control block out of its list"},
+    "17D0": {"name":"INIT_DRIVES","title":"Set up drives A: and B:"},
+    "1820": {
+      "name": "INIT_RAMDISC",
+      "title": "Set up drive M:",
+      "in": [
+        "H = first buffer, L = number of buffers"
+      ]
+    },
+    "1845": {"name":"DRV_DUMMY","title":"Driver routine that does nothing"},
+    "1847": {
+      "name": "DOS_REF_XDPB_R",
+      "title": "Point at a drive's XDPB (DOS REF XDPB)",
+      "in": [
+        "A = drive letter"
+      ],
+      "out": [
+        "Carry set, IX = XDPB; else A = error"
+      ]
+    },
+    "184D": {
+      "name": "GET_XDPB",
+      "title": "Find a drive's XDPB",
+      "in": [
+        "A = drive letter"
+      ],
+      "out": [
+        "Carry set, IX = XDPB; else A = 21 (not a drive letter) or 22 (no such drive)"
+      ]
+    },
+    "1871": {
+      "name": "PREPARE_DRIVE",
+      "title": "Find a drive and identify its disc if needed",
+      "in": [
+        "A = drive letter"
+      ],
+      "out": [
+        "Carry set, IX = XDPB; else A = error"
+      ]
+    },
+    "1887": {"name":"IDENTIFY_DISC","title":"Detect the disc's format unless frozen"},
+    "188F": {"name":"CHECK_STILL_VALID","title":"Log a drive out if its disc may have changed"},
+    "189D": {
+      "name": "LOG_OUT",
+      "title": "Log a drive out",
+      "out": [
+        "Carry clear, A = 36 if files are open on it"
+      ]
+    },
+    "18AB": {
+      "name": "USED_RECENTLY",
+      "title": "Was the drive used within the last 2 seconds?",
+      "desc": [
+        "Also restamps it with the time now."
+      ],
+      "in": [
+        "IX = XDPB"
+      ],
+      "out": [
+        "Carry set if so, or if its disc cannot be changed"
+      ]
+    },
+    "18F3": {
+      "name": "CHECK_WRITABLE",
+      "title": "Check a disc can be written to",
+      "in": [
+        "IX = XDPB"
+      ],
+      "out": [
+        "Carry set if so, else A = error"
+      ]
+    },
+    "18FD": {"name":"TEST_WRITABLE","title":"Ask the drive"},
+    "1918": {
+      "name": "SELECT_DISC",
+      "title": "Make sure the right logical disc is in unit 0",
+      "desc": [
+        "When A: and B: share one drive, this calls the user's CHANGE DISK routine."
+      ],
+      "in": [
+        "IX = XDPB"
+      ],
+      "out": [
+        "C = unit"
+      ]
+    },
+    "1937": {
+      "name": "ASK_CHANGE",
+      "title": "Call the user's CHANGE DISK routine",
+      "desc": [
+        "Jumps through CHANGE_DISK without checking it for zero."
+      ]
+    },
+    "1943": {
+      "name": "DOS_MAP_B_R",
+      "title": "Choose which unit B: is (DOS MAP B)",
+      "in": [
+        "C = unit (0 or 1), HL = CHANGE DISK routine if C = 0"
+      ],
+      "out": [
+        "Carry set, HL = previous CHANGE DISK routine",
+        "Carry clear if B: has files open"
+      ]
+    },
+    "197C": {"name":"DRV_READ","title":"Driver routine: read a sector"},
+    "1982": {"name":"DRV_WRITE","title":"Driver routine: write a sector"},
+    "1988": {
+      "name": "DRV_LOGIN",
+      "title": "Driver routine: log in a disc",
+      "desc": [
+        "Works out the format, then refuses anything that will not fit the buffers +3DOS has set aside."
+      ]
+    },
+    "19C0": {
+      "name": "RECORD_TO_SECTOR",
+      "title": "Convert a record to an absolute sector",
+      "in": [
+        "DE = record, counted from the end of the reserved tracks"
+      ],
+      "out": [
+        "DE = sector, counted from the start of the disc"
+      ]
+    },
+    "19DF": {
+      "name": "SECTOR_TO_TRACK",
+      "title": "Convert an absolute sector to track and sector",
+      "desc": [
+        "Division by repeated subtraction. It never ends if records per track is zero: see the bug list."
+      ],
+      "in": [
+        "DE = sector"
+      ],
+      "out": [
+        "D = track, E = sector within it"
+      ]
+    },
+    "19FE": {"name":"CALL_LOGIN","title":"Call a drive's login routine"},
+    "1A0A": {"name":"CALL_READ","title":"Call a drive's read routine"},
+    "1A13": {"name":"CALL_WRITE","title":"Call a drive's write routine"},
+    "1A2E": {"name":"JP_DRIVER","title":"Jump to the routine in DRIVER_ROUTINE"},
+    "1A34": {
+      "name": "ASK_USER",
+      "title": "Report a driver error",
+      "desc": [
+        "Turns the motor off while waiting for a reply."
+      ],
+      "out": [
+        "As REPORT_ERROR"
+      ]
+    },
+    "1A48": {
+      "name": "GET_RAMDISC",
+      "title": "Report the RAM disc's position and size",
+      "out": [
+        "H = first buffer, L = number of buffers"
+      ]
+    },
+    "1A52": {"name":"SET_RAMDISC","title":"Rebuild the RAM disc"},
+    "1A5D": {
+      "name": "MAKE_RAMDISC",
+      "title": "Create and format drive M:",
+      "in": [
+        "H = first buffer, L = number of buffers"
+      ]
+    },
+    "1AB6": {
+      "name": "RAMDISC_SECTOR",
+      "title": "Find a RAM disc sector in memory",
+      "in": [
+        "DE = sector"
+      ],
+      "out": [
+        "Carry set, A = page, HL = address; else A = 2"
+      ]
+    },
+    "1ACE": {
+      "name": "DOS_BOOT_R",
+      "title": "Boot an operating system or program (DOS BOOT)",
+      "desc": [
+        "Loads the first sector of A:, checks it, then jumps to it with all-RAM paging selected."
+      ],
+      "out": [
+        "Does not return if it works; otherwise A = error"
+      ]
+    },
+    "1B22": {
+      "name": "BOOT_STUB",
+      "title": "Copied to FDFBh, then run from there",
+      "desc": [
+        "The paging change makes the ROM vanish, so this has to run from RAM."
+      ]
+    },
+    "1B30": {
+      "name": "CMD_FORMAT",
+      "title": "Prepare a Format Track command",
+      "in": [
+        "B = page, C = unit, D = track, E = filler, HL = buffer"
+      ]
+    },
+    "1B50": {"name":"CMD_CHECK","title":"Prepare a Scan Equal command"},
+    "1B5B": {"name":"CMD_READ","title":"Prepare a Read Data command"},
+    "1B62": {"name":"CMD_WRITE","title":"Prepare a Write Data command"},
+    "1B9C": {"name":"CMD_COMMON","title":"Fill in the common part of a command"},
+    "1BB5": {
+      "name": "LOGICAL_TRACK",
+      "title": "Convert a logical track to cylinder and head",
+      "in": [
+        "C = unit, D = logical track, IX = XDPB"
+      ],
+      "out": [
+        "B = head, C = unit + head * 4, D = cylinder"
+      ]
+    },
+    "1BDA": {
+      "name": "DD_ENCODE_R",
+      "title": "Set the copy protection hook (DD ENCODE)",
+      "in": [
+        "A = 0 to disable, FFh to enable; HL = ENCODE routine"
+      ],
+      "out": [
+        "HL = previous routine (0 if none)"
+      ]
+    },
+    "1BE9": {"name":"READ_PART_SECTOR","title":"Read just the first A bytes of a sector"},
+    "1BF9": {"name":"OP_READ_PART","title":"Transfer step: read part of a sector"},
+    "1BFF": {
+      "name": "DD_READ_SECTOR_R",
+      "title": "Read a sector (DD READ SECTOR)",
+      "in": [
+        "B = page, C = unit, D = track, E = sector, HL = buffer, IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "1C07": {"name":"OP_READ","title":"Transfer step: read a sector"},
+    "1C0D": {
+      "name": "DD_WRITE_SECTOR_R",
+      "title": "Write a sector (DD WRITE SECTOR)",
+      "in": [
+        "B = page, C = unit, D = track, E = sector, HL = buffer, IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "1C16": {
+      "name": "DD_CHECK_SECTOR_R",
+      "title": "Compare a sector with memory (DD CHECK SECTOR)",
+      "in": [
+        "B = page, C = unit, D = track, E = sector, HL = copy, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, Z if equal; carry clear, A = error"
+      ]
+    },
+    "1C24": {
+      "name": "DD_FORMAT_R",
+      "title": "Format a track (DD FORMAT)",
+      "in": [
+        "B = page, C = unit, D = track, E = filler, HL = ID table, IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "1C30": {"name":"OP_WRITE","title":"Transfer step: write, or format"},
+    "1C36": {
+      "name": "DD_READ_ID_R",
+      "title": "Read a sector ID (DD READ ID)",
+      "in": [
+        "C = unit, D = track, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, A = sector ID, HL = result buffer; else A = error"
+      ]
+    },
+    "1C49": {"name":"OP_READ_ID","title":"Transfer step: read an ID"},
+    "1C4F": {
+      "name": "WITH_MOTOR",
+      "title": "Run an operation with the motor on",
+      "in": [
+        "HL = operation"
+      ]
+    },
+    "1C80": {
+      "name": "DD_LOGIN_R",
+      "title": "Identify a disc's format (DD LOGIN)",
+      "desc": [
+        "Reads one sector ID and goes by its top two bits: 41h up is CPC system, C1h up is CPC data, otherwise the specification is read from the boot sector."
+      ],
+      "in": [
+        "C = unit, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, A = disc type, DE = bitmap size, HL = hash table size",
+        "Carry clear, A = error"
+      ]
+    },
+    "1CDB": {
+      "name": "DD_SEL_FORMAT_R",
+      "title": "Set up an XDPB for a standard format (DD SEL FORMAT)",
+      "in": [
+        "A = type 0-3, IX = XDPB"
+      ],
+      "out": [
+        "As DD LOGIN"
+      ]
+    },
+    "1CEE": {
+      "name": "DD_L_XDPB_R",
+      "title": "Build an XDPB from a disc specification (DD L XDPB)",
+      "in": [
+        "HL = disc specification, IX = XDPB"
+      ],
+      "out": [
+        "As DD LOGIN"
+      ]
+    },
+    "1D30": {
+      "name": "DD_L_DPB_R",
+      "title": "Build a DPB from a disc specification (DD L DPB)",
+      "desc": [
+        "The standard CP/M parameters, worked out from the specification."
+      ],
+      "in": [
+        "HL = disc specification, IX = DPB"
+      ],
+      "out": [
+        "As DD LOGIN"
+      ]
+    },
+    "1DEE": {
+      "name": "CHECK_DRIVE_FITS",
+      "title": "Can this drive read this format?",
+      "in": [
+        "A = disc type, C = unit, IX = XDPB"
+      ],
+      "out": [
+        "Carry set, A preserved; else A = 9 (unsuitable)"
+      ]
+    },
+    "1E10": {
+      "name": "PROBE_DRIVE",
+      "title": "Discover the drive's geometry",
+      "desc": [
+        "Seeks to what should be cylinder 2 and reads an ID. If the disc agrees, drive and disc have the same track spacing; if not, they differ."
+      ],
+      "out": [
+        "HL = unit state"
+      ]
+    },
+    "1E65": {
+      "name": "DD_TEST_UNSUITABLE_R",
+      "title": "Can this disc be written in this drive? (DD TEST UNSUITABLE)",
+      "desc": [
+        "Writing 40-track discs in an 80-track drive is refused, because the narrower head leaves a track that a 40-track drive cannot read reliably."
+      ],
+      "in": [
+        "C = unit, IX = XDPB"
+      ],
+      "out": [
+        "Carry set if suitable, else A = 9"
+      ]
+    },
+    "1E75": {
+      "name": "DD_EQUIPMENT_R",
+      "title": "What sort of drive is it? (DD EQUIPMENT)",
+      "in": [
+        "C = unit"
+      ],
+      "out": [
+        "A = bits 0-1 sides, bits 2-3 track spacing (0 = unknown)"
+      ]
+    },
+    "1E7C": {
+      "name": "DD_SET_RETRY_R",
+      "title": "Set the number of tries (DD SET RETRY)",
+      "in": [
+        "A = number of tries"
+      ]
+    },
+    "1E80": {
+      "name": "RUN_WITH_RETRY",
+      "title": "Run an operation until it works or tries run out",
+      "in": [
+        "HL = operation, C = unit and head, D = cylinder, IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "1EB0": {
+      "name": "TRY_ONCE",
+      "title": "Seek if necessary, then run the operation",
+      "in": [
+        "B = tries left"
+      ]
+    },
+    "1EDD": {
+      "name": "DD_ASK_1_R",
+      "title": "Is there a second drive? (DD ASK 1)",
+      "desc": [
+        "The manual says unit 1 is missing if it is \"not ready and write-protected\". The code tests for not ready and NOT write-protected, which agrees with the manual's own remark that an empty drive reads as write-protected."
+      ],
+      "out": [
+        "Carry set if unit 1 exists"
+      ]
+    },
+    "1EE9": {
+      "name": "DD_DRIVE_STATUS_R",
+      "title": "Get drive status (ST3) (DD DRIVE STATUS)",
+      "in": [
+        "C = unit and head"
+      ],
+      "out": [
+        "A = ST3"
+      ]
+    },
+    "1EF2": {"name":"JP_HL_2","title":"Call through HL"},
+    "1EF3": {"name":"MASK_BITS","title":"A = (1 << A) - 1"},
+    "1EFD": {"name":"SHL_HL","title":"HL = HL << B"},
+    "1F04": {"name":"SHR_HL","title":"HL = HL >> B"},
+    "1F27": {
+      "name": "DD_INTERFACE_R",
+      "title": "Is there a disc interface? (DD INTERFACE)",
+      "desc": [
+        "With no controller the port floats and reads FFh."
+      ],
+      "out": [
+        "Carry set if the disc interface is present"
+      ]
+    },
+    "1F32": {"name":"DD_INIT_R","title":"Start the disc driver (DD INIT)"},
+    "1F47": {
+      "name": "DD_SETUP_R",
+      "title": "Set the drive timings (DD SETUP)",
+      "in": [
+        "HL = 7-byte parameter block"
+      ]
+    },
+    "1F6A": {
+      "name": "UNIT_FLAGS",
+      "title": "Address of a unit's state",
+      "in": [
+        "C = unit"
+      ],
+      "out": [
+        "HL = UNIT_STATE + unit * 2"
+      ]
+    },
+    "1F76": {
+      "name": "DD_L_SEEK_R",
+      "title": "Seek to a track (DD L SEEK)",
+      "in": [
+        "C = unit and head, D = track, IX = XDPB"
+      ],
+      "out": [
+        "Carry set if OK, else A = error"
+      ]
+    },
+    "1F7F": {"name":"SEEK_TRIES","title":"Seek, recalibrating and retrying as needed"},
+    "1FB7": {
+      "name": "RECALIBRATE",
+      "title": "Move the head to track 0",
+      "desc": [
+        "Tries twice, because the FDC gives up after 77 steps and an 80-track drive may need 79."
+      ]
+    },
+    "1FBB": {"name":"RECAL_ONCE","title":"One Recalibrate command"},
+    "1FD7": {"name":"SEEK_INNERMOST","title":"Seek to the last track"},
+    "1FDB": {"name":"SEEK","title":"Seek to track D"},
+    "201C": {"name":"DELAY_MS","title":"Wait A milliseconds"},
+    "2025": {
+      "name": "CHECK_SEEK",
+      "title": "Interpret the result of a seek",
+      "out": [
+        "Carry set, Z = OK; carry clear, Z = not ready; NZ = seek failed"
+      ]
+    },
+    "204A": {
+      "name": "CHECK_RESULT",
+      "title": "Turn the FDC's status into an error code",
+      "in": [
+        "HL = result buffer"
+      ],
+      "out": [
+        "Carry set, Z = OK; carry clear, A = error (Z = not worth retrying)"
+      ]
+    },
+    "206F": {"name":"CLEAR_INTERRUPTS","title":"Discard pending seek interrupts"},
+    "2080": {"name":"SENSE_INTERRUPT","title":"Sense Interrupt Status"},
+    "2087": {
+      "name": "SENSE_DRIVE",
+      "title": "Sense Drive Status",
+      "in": [
+        "C = unit and head"
+      ],
+      "out": [
+        "A = ST3"
+      ]
+    },
+    "2090": {
+      "name": "READ_RESULTS",
+      "title": "Read the FDC's result bytes",
+      "out": [
+        "HL = FDC_RESULT, A = first result byte"
+      ]
+    },
+    "20BA": {"name":"L_READ_PART","title":"Read, keeping only the first few bytes"},
+    "20C3": {
+      "name": "DD_L_READ_R",
+      "title": "Send a raw read command (DD L READ)",
+      "in": [
+        "HL = parameter block"
+      ],
+      "out": [
+        "HL = result buffer"
+      ]
+    },
+    "20CC": {
+      "name": "DD_L_WRITE_R",
+      "title": "Send a raw write command (DD L WRITE)",
+      "in": [
+        "HL = parameter block"
+      ],
+      "out": [
+        "HL = result buffer"
+      ]
+    },
+    "20DE": {
+      "name": "SEND_COMMAND",
+      "title": "Send all but the last command byte",
+      "desc": [
+        "The last one is sent by the transfer routine, since the FDC may want data straight afterwards."
+      ],
+      "in": [
+        "HL = parameter block"
+      ],
+      "out": [
+        "A = last command byte, HL = buffer, BC = 7FFDh, D = paging value, E = byte limit",
+        "Interrupts off"
+      ]
+    },
+    "2103": {
+      "name": "L_READ_ID",
+      "title": "Read any sector ID",
+      "in": [
+        "A = MFM flag, C = unit and head"
+      ]
+    },
+    "2114": {
+      "name": "FDC_OUT",
+      "title": "Send a command byte",
+      "desc": [
+        "Waits as long as it takes: with no controller this never returns."
+      ],
+      "in": [
+        "A = byte"
+      ]
+    },
+    "212B": {"name":"DD_L_ON_MOTOR_R","title":"Turn the motor on and wait (DD L ON MOTOR)"},
+    "2150": {"name":"DD_L_T_OFF_MOTOR_R","title":"Start the motor-off countdown (DD L T OFF MOTOR)"},
+    "2164": {"name":"DD_L_OFF_MOTOR_R","title":"Turn the motor off now (DD L OFF MOTOR)"},
+    "2173": {
+      "name": "SET_1FFD",
+      "title": "Write port 1FFDh and BANK678 together",
+      "in": [
+        "A = new value"
+      ]
+    },
+    "2185": {"name":"XFER_READ_PART","title":"Read E bytes, then discard the rest"},
+    "21B7": {"name":"XFER_READ","title":"Read a sector"},
+    "21D4": {"name":"XFER_WRITE","title":"Write a sector"},
+    "2327": {
+      "name": "KEY_SCAN",
+      "title": "Scan the keyboard",
+      "out": [
+        "D, E = up to two key codes, FFh if none; NZ if too many keys are down"
+      ]
+    },
+    "2358": {"name":"KEYBOARD","title":"Decode a key press and handle repeats"},
+    "23B7": {"name":"K_TEST","title":"Check a key code and find its main character"},
+    "23CC": {
+      "name": "K_DECODE",
+      "title": "Turn a main character into the final code",
+      "in": [
+        "B = shift key, C = MODE, D = FLAGS, E = main character"
+      ]
+    },
+    "244E": {
+      "name": "ALERT_CALLBACK",
+      "title": "Default ALERT routine",
+      "desc": [
+        "ROM 1 hands it to DOS SET MESSAGE. Prints the message through ROM 0 and returns the key."
+      ],
+      "in": [
+        "HL = message, DE = reply keys"
+      ],
+      "out": [
+        "A = key"
+      ]
+    },
+    "2470": {
+      "name": "CHANGE_DISK_CALLBACK",
+      "title": "Default CHANGE DISK routine",
+      "desc": [
+        "As above, but for DOS MAP B. The drive letter is never zero, so OR A gives NZ and ROM 0 can tell the two apart."
+      ],
+      "in": [
+        "A = drive letter, HL = message"
+      ]
+    },
+    "3E00": {
+      "name": "CALL_ROM0",
+      "title": "Call a ROM 0 routine from ROM 2",
+      "desc": [
+        "Use as CALL 3E00h then DEFW address. A, F, DE and HL reach the routine intact; BC does not."
+      ],
+      "out": [
+        "Interrupts on"
+      ]
+    },
+    "3E2D": {"name":"RETURN_TO_ROM2","title":"Return path to ROM 2"},
+    "3F00": {
+      "name": "CALL_ROM2",
+      "title": "Call a ROM 2 routine from ROM 1",
+      "desc": [
+        "How BASIC calls +3DOS: CALL 3F00h then DEFW address. ROM 1 has an identical copy, and all registers reach the routine intact."
+      ],
+      "out": [
+        "Interrupts on"
+      ]
+    },
+    "3F42": {"name":"RETURN_TO_ROM1","title":"Return path to ROM 1"},
+    "6000": {
+      "name": "TEST_MAIN",
+      "title": "Run the test",
+      "desc": [
+        "Q quits, R repeats."
+      ]
+    },
+    "6038": {
+      "name": "TEST_DRIVES",
+      "title": "Test each drive in turn",
+      "out": [
+        "Carry set if all passed; else A = error, or FFh if already reported"
+      ]
+    },
+    "60A1": {
+      "name": "TEST_ONE",
+      "title": "Test one drive",
+      "desc": [
+        "Side 1 is formatted and read back. Side 2 must be a factory-made reference disc, write-protected, with a known pattern on every track."
+      ]
+    },
+    "61E2": {
+      "name": "SPIN_TEST",
+      "title": "Drive speed test (never called)",
+      "desc": [
+        "Nothing calls this. The message table still says 'Spin test not implemented.' It times a search for a sector that does not exist, then shows the difference from nominal as a percentage."
+      ]
+    },
+    "624B": {"name":"BUMP_DIGITS","title":"Add one to a decimal number in memory"},
+    "6256": {
+      "name": "VERIFY_TRACK",
+      "title": "Check every byte of a track",
+      "desc": [
+        "Meant to read all nine sectors, but reads the first one nine times: see the bug list."
+      ],
+      "in": [
+        "D = track; TEST_BYTE = expected value"
+      ],
+      "out": [
+        "Carry set if OK; else A = error or FFh"
+      ]
+    },
+    "6295": {
+      "name": "FORMAT_TRACK",
+      "title": "Format one track",
+      "in": [
+        "D = track; TEST_BYTE = filler"
+      ]
+    },
+    "62B3": {
+      "name": "BUILD_IDS",
+      "title": "Fill in nine sector IDs",
+      "in": [
+        "D = track, HL = table"
+      ]
+    },
+    "62CB": {
+      "name": "TIME_ROTATION",
+      "title": "Time a hopeless Read Data command",
+      "desc": [
+        "Asks for sector FEh, which does not exist. The FDC gives up after the second index hole, so the time taken measures the disc's speed."
+      ],
+      "out": [
+        "DE:HL = polling loops"
+      ]
+    },
+    "62DF": {"name":"TIME_COMMAND","title":"Send the command and count"},
+    "6340": {"name":"TEST_FDC_OUT","title":"Send a byte to the FDC"},
+    "6357": {
+      "name": "DISC_PRESENT",
+      "title": "Is there a disc in the drive?",
+      "out": [
+        "NZ if so"
+      ]
+    },
+    "637E": {"name":"PRINT_MESSAGE","title":"Print test message A"},
+    "6575": {"name":"PRINT_ERROR","title":"Print +3DOS error A"},
+    "6585": {"name":"PRINT_NTH","title":"Print string A from a table"},
+    "6591": {"name":"PRINT_STRING","title":"Print until 0 or FFh"},
+    "67E6": {"name":"WAIT_KEY","title":"Wait for a key"},
+    "67F5": {"name":"RESET_MACHINE","title":"Restart the Spectrum (never called)"},
+    "6804": {
+      "name": "USE_DOS_ROM",
+      "title": "Switch in ROM 2 and page 7",
+      "out": [
+        "All registers preserved, interrupts on"
+      ]
+    },
+    "6827": {
+      "name": "USE_BASIC_ROM",
+      "title": "Switch in ROM 1 and page 0",
+      "out": [
+        "All registers preserved, interrupts on"
+      ]
+    }
+  },
+  "labels": {
+    "0048": "INT_KEYS",
+    "0095": "MT_EXIT",
+    "01C2": "INIT_MEM",
+    "0202": "LDIR_DO",
+    "0227": "SP_DONE",
+    "0247": "CP_CROSS",
+    "0282": "SB_COPY",
+    "0294": "BC_FULL",
+    "0296": "BC_SIZE",
+    "02DD": "SC_REST",
+    "02E6": "SC_EXIT",
+    "02EE": "SM_STORE",
+    "0302": "RE_ASK",
+    "031E": "RE_FIND",
+    "032B": "RE_CANCEL",
+    "032C": "RE_VALUE",
+    "0352": "ET_SKIP",
+    "0357": "ET_COUNT",
+    "0359": "ET_LOOP",
+    "0378": "PM_TRACK",
+    "0379": "PM_NUMBER",
+    "0394": "PD_SUB",
+    "039D": "PD_DONE",
+    "03A3": "PD_EMIT",
+    "03A7": "PM_DRIVE",
+    "04DB": "SR_LOOP",
+    "04E6": "SL_LOOP",
+    "0503": "ID_TRY",
+    "055B": "FA_LOOP",
+    "0566": "FA_EXIT",
+    "057E": "CC_LOOP",
+    "05A3": "CC_SAME",
+    "05B7": "CC_NEXT",
+    "05CF": "FD_LOOP",
+    "05E4": "FD_NEXT",
+    "05EE": "FD_EXIT",
+    "05F5": "DB_LOOP",
+    "061F": "DB_NEXT",
+    "0626": "DB_CHECK",
+    "065F": "DO_ACT2",
+    "066A": "DO_ACT3",
+    "0676": "DO_ACT4",
+    "067D": "DO_THEN_CREATE",
+    "067F": "DO_CREATE",
+    "068F": "DO_NOHEAD",
+    "0696": "DO_CREATED",
+    "069B": "DO_OPENED",
+    "06D8": "OE_FAIL",
+    "077C": "AB_DISCARD",
+    "077F": "RELEASE_FCB",
+    "07ED": "WH_ZERO",
+    "07F9": "SET_HAS_HEADER",
+    "080D": "RH_SIG",
+    "0828": "RH_LEN",
+    "083B": "RH_USER",
+    "084D": "RH_ERROR",
+    "0852": "RH_NONE",
+    "08AD": "CM_NEXT",
+    "08EB": "SA_OK",
+    "08EF": "SA_FAIL",
+    "090A": "SU_GET",
+    "091F": "SD_GET",
+    "09F0": "AR_NEXT",
+    "0A10": "STORE_ENTRY",
+    "0A58": "CE_WANTED",
+    "0A64": "CE_LOOP",
+    "0A71": "CE_COMPARE",
+    "0A9F": "CE_ROOM",
+    "0AA1": "CE_INSERT",
+    "0AB9": "CE_SIZE",
+    "0ACF": "CN_LOOP",
+    "0ADB": "CN_EXIT",
+    "0AE9": "PN_CHECK",
+    "0B1B": "PU_CHECK",
+    "0B5C": "PB_COLON",
+    "0B66": "PB_REWIND",
+    "0B7A": "PB_ALL",
+    "0B80": "PB_NAME",
+    "0BB3": "PF_PAD",
+    "0BBC": "FILL_QUERY",
+    "0BBF": "FC_LOOP",
+    "0BCC": "SS_LOOP",
+    "0C97": "LX_CLEAR",
+    "0CB8": "EW_CHANGE",
+    "0CE9": "WX_NEW",
+    "0CF7": "WX_STAMP",
+    "0CFC": "WX_FOUND",
+    "0CFF": "WX_COPY",
+    "0D46": "IC_EXIT",
+    "0D78": "ME_S2",
+    "0D82": "ME_EXIT",
+    "0D8C": "MN_TEST",
+    "0D92": "MN_EXIT",
+    "0D9E": "CPT_LOOP",
+    "0DA8": "CPT_NEXT",
+    "0DAC": "CPT_EXIT",
+    "0DB8": "SD_LOOP",
+    "0DC3": "SD_SAME",
+    "0DE7": "SD_STOP",
+    "0E09": "RD_RETRY",
+    "0E1C": "RD_CHECK",
+    "0E2D": "RD_DONE",
+    "0E31": "RD_EXIT",
+    "0E66": "PD_EXIT",
+    "0E71": "EA_ADD",
+    "0E75": "EA_DONE",
+    "0E9C": "DC_SUM",
+    "0ED6": "IA_CLEAR",
+    "0EFF": "MB_ROTATE",
+    "0F12": "AL_BYTE",
+    "0F15": "AL_BIT",
+    "0F27": "AL_FOUND",
+    "0F3D": "AL_EXIT",
+    "0F53": "MK_LOOP",
+    "0F5F": "MK_TEST",
+    "0F70": "MK_NEXT",
+    "0F72": "MK_EXIT",
+    "0F86": "ES_LOOP",
+    "0F91": "ES_TEST",
+    "0F95": "ES_NEXT",
+    "0F99": "ES_EXIT",
+    "0F9A": "BLOCKS_TO_K",
+    "0F9F": "BK_LOOP",
+    "0FA5": "BK_DONE",
+    "0FB0": "CF_BYTE",
+    "0FB3": "CF_BIT",
+    "0FBA": "CF_NEXT",
+    "0FC6": "CF_DONE",
+    "0FF4": "NX_OK",
+    "1022": "FE_LIMIT",
+    "102B": "FE_NONE",
+    "1031": "FE_EXIT",
+    "1054": "DS_FIND",
+    "1058": "DS_TEST",
+    "1064": "DS_FIELD",
+    "1068": "DS_FOUND",
+    "1080": "GET_24",
+    "109F": "ADD_POS",
+    "10AB": "AP_BACK",
+    "10AD": "STORE_POS",
+    "10BD": "SP_MOVED",
+    "10C3": "SP_STORE",
+    "10DA": "EE_CMP",
+    "10E7": "EE_EXIT",
+    "1130": "RB_EOF",
+    "1144": "RR_RECORDS",
+    "1151": "RR_TAIL",
+    "11B9": "BR_CMP",
+    "11DA": "GB_READY",
+    "11FB": "GB_EXIT",
+    "121F": "WB_HEAD",
+    "122F": "WB_RECORDS",
+    "123C": "WB_TAIL",
+    "12B9": "PB_READY",
+    "12DB": "PB_EXIT",
+    "130A": "SH_READY",
+    "131C": "SH_LOOP",
+    "1347": "RS_CLEAR",
+    "134C": "RS_EXIT",
+    "1388": "LOCATE",
+    "13A2": "LC_NEW",
+    "13C8": "LC_READY",
+    "1407": "BW_NEW",
+    "140A": "BW_OLD",
+    "1411": "BW_FLAG",
+    "1413": "BW_GOT",
+    "1435": "GO_ADD",
+    "1480": "FB_8BIT",
+    "1486": "FB_LOW",
+    "148F": "FB_EXIT",
+    "14BF": "IE_EXIT",
+    "14D8": "XE_ADD",
+    "1553": "IN_NEXT",
+    "1561": "IN_STORE",
+    "1585": "FB_LOOP",
+    "15A0": "FB_NEXT",
+    "15AD": "CB_WALK",
+    "15C4": "CB_TAKE",
+    "160A": "RS_FOUND",
+    "161D": "GS_USE",
+    "1643": "BUFFER_RESULT",
+    "1650": "BR_EXIT",
+    "1672": "DR_START",
+    "1677": "DR_NEXT",
+    "1678": "DR_LOOP",
+    "16A4": "DR_KEEP",
+    "16AD": "DD_NEXT",
+    "16AE": "DD_LOOP",
+    "16CC": "DO_NEXT",
+    "16CD": "DO_LOOP",
+    "16E8": "DROP_EXIT",
+    "1702": "WD_EXIT",
+    "170B": "FL_LOOP",
+    "1716": "FL_EXIT",
+    "171C": "FV_AGAIN",
+    "1727": "FV_LOWER",
+    "1730": "FV_WRITE",
+    "1736": "FV_EXIT",
+    "175D": "ND_FOUND",
+    "17B8": "LINK_FRONT",
+    "186D": "GX_BAD",
+    "18C1": "UR_TIME",
+    "18D0": "UR_CMP",
+    "18EE": "UR_EXIT",
+    "1935": "SEL_EXIT",
+    "1954": "MP_STORE",
+    "1979": "MP_EXIT",
+    "19D1": "RT_ADD",
+    "19D3": "RT_TEST",
+    "19EE": "ST_DIV",
+    "1A1A": "CALL_DRIVER",
+    "1A1E": "CD_RETRY",
+    "1A7C": "MR_FILL",
+    "1AC9": "RM_EXIT",
+    "1AE7": "BT_SUM",
+    "1B69": "CMD_TRANSFER",
+    "1BC8": "LT_SUCCESSIVE",
+    "1BD4": "LT_HEAD",
+    "1BE0": "EN_STORE",
+    "1C2B": "RUN_WRITE",
+    "1C41": "READ_ID_CMD",
+    "1C99": "DL_CPC",
+    "1C9F": "DL_BOOT",
+    "1CBA": "DL_SPEC",
+    "1CC0": "DL_SAME",
+    "1CCA": "DL_USE",
+    "1CD3": "DL_DRIVE",
+    "1CFD": "LX_FIRST",
+    "1D79": "LD_TRACKS",
+    "1D7F": "LD_MUL",
+    "1D98": "LD_EXM",
+    "1DB7": "LD_AL",
+    "1DBB": "LD_ALBIT",
+    "1E02": "CD_TRACKS",
+    "1E0C": "CD_UNSUIT",
+    "1E24": "PR_TEST",
+    "1E39": "PR_READ",
+    "1E51": "PR_DOUBLE",
+    "1E53": "PR_SPACING",
+    "1E5B": "PR_MATCH",
+    "1E61": "PR_40",
+    "1E84": "RW_LOOP",
+    "1EAC": "RW_NEXT",
+    "1EC2": "TO_SHAKE",
+    "1ECC": "TO_SEEK",
+    "1EF8": "MKB_LOOP",
+    "1F00": "SHL_LOOP",
+    "1F07": "SHR_LOOP",
+    "1F37": "DI_CLEAR",
+    "1F83": "SK_LOOP",
+    "1F92": "SK_KNOWN",
+    "1FA0": "SK_MOVE",
+    "1FA3": "SK_CHECK",
+    "1FA8": "SK_STUCK",
+    "1FAD": "SK_RETRY",
+    "1FCD": "RC_SEND",
+    "1FE4": "SE_STEPS",
+    "1FFE": "SE_WAIT",
+    "2002": "SE_DELAY",
+    "201E": "DM_LOOP",
+    "2040": "CS_READY",
+    "2046": "CS_FAIL",
+    "2074": "CI_LOOP",
+    "2093": "READ_RESULT_HL",
+    "209C": "RR_WAIT",
+    "20B3": "RR_DONE",
+    "20D5": "LW_DELAY",
+    "20F4": "SC_LOOP",
+    "211A": "FO_WAIT",
+    "2128": "FO_EXIT",
+    "2140": "MO_TENTH",
+    "2144": "MO_LOOP",
+    "214D": "MO_EXIT",
+    "2162": "MT_DONE",
+    "2191": "XP_BYTE",
+    "219B": "XP_WAIT",
+    "21A6": "XP_DISCARD",
+    "21AC": "XP_WAIT2",
+    "21C3": "XR_BYTE",
+    "21C9": "XR_WAIT",
+    "21E0": "XW_BYTE",
+    "21E6": "XW_WAIT",
+    "21EF": "XFER_DONE",
+    "232F": "KS_LINE",
+    "2338": "KS_THREE",
+    "233A": "KS_BITS",
+    "2344": "KS_DONE",
+    "235F": "K_ST_LOOP",
+    "236A": "K_CH_SET",
+    "238A": "K_NEW",
+    "23A1": "K_END",
+    "23A9": "K_REPEAT",
+    "23C5": "K_MAIN",
+    "23DA": "K_E_LET",
+    "23E3": "K_LOOK_UP",
+    "23E8": "K_KLC_LET",
+    "23FD": "K_TOKENS",
+    "2400": "K_DIGIT",
+    "241B": "K_8_9",
+    "2422": "K_GRA_DGT",
+    "2436": "K_KLC_DGT",
+    "244B": "K_AT_CHAR",
+    "601C": "TM_RESULT",
+    "6025": "TM_KEY",
+    "605B": "TD_FOUND",
+    "6079": "TD_LAST",
+    "60B9": "T1_EMPTY",
+    "60BE": "T1_INSERT",
+    "60C3": "T1_WAIT",
+    "6183": "T1_EMPTY2",
+    "6190": "T1_WAIT2",
+    "61B8": "T1_READ",
+    "61BF": "T1_TRACK",
+    "61D7": "T1_EMPTY3",
+    "6205": "SP_SIGN",
+    "6214": "SP_DIFF",
+    "621E": "SP_ABS",
+    "6224": "SP_PERCENT",
+    "622C": "SP_SHOW",
+    "6231": "SP_DIGITS",
+    "6239": "SP_VERDICT",
+    "6258": "VT_SECTOR",
+    "627C": "VT_BYTE",
+    "628B": "VT_BAD",
+    "62B8": "BI_LOOP",
+    "631A": "TC_START",
+    "631D": "TC_POLL",
+    "632B": "TC_READY",
+    "6336": "TC_RESULT",
+    "6344": "TF_WAIT",
+    "6367": "DP_DELAY",
+    "657E": "PE_PRINT",
+    "6588": "PN_NEXT",
+    "658A": "PN_SCAN",
+    "67EB": "WK_LOOP"
+  },
+  "comments": {
+    "0038": "Save the registers the handler uses",
+    "003A": "Advance the low 16 bits of FRAMES",
+    "0041": "Did it wrap to zero?",
+    "0045": "Yes: carry into FRAMES byte 3 (5C7Ah)",
+    "0048": "Save the rest",
+    "004A": "Same scan as the 48K ROM",
+    "004D": "Count down to switching the motor off",
+    "0068": "Memory paging port",
+    "006B": "Current paging value ...",
+    "006E": "... with page 7 at C000h",
+    "0070": "BANKM itself is not updated",
+    "0072": "Is a motor-off countdown running?",
+    "0076": "No: nothing to do",
+    "0078": "FRAMES, low byte",
+    "007B": "Act on even frames only",
+    "007F": "Drop the count",
+    "0086": "Not expired yet",
+    "0088": "Expired: port 1FFDh drives the motor",
+    "008E": "Clear bit 3 (motor)",
+    "0090": "Keep the system variable in step",
+    "0095": "Restore the interrupted program's paging",
+    "019F": "Workspace is DB00h-E4FFh in page 7",
+    "01A8": "Zero it all. This also closes every file and unhooks ALERT",
+    "01AC": "Is there a uPD765A?",
+    "01AF": "No interface: RAM disc = buffers 0-127 ...",
+    "01B2": "... cache size = 0",
+    "01B4": "Skip the disc set-up",
+    "01B6": "Program the FDC timings, motor off",
+    "01B9": "Create the XDPBs for A: and B:",
+    "01BC": "RAM disc: first buffer 8, 120 buffers",
+    "01BF": "Cache: first buffer 0, 8 buffers",
+    "01C3": "Create drive M:",
+    "01C7": "Create the sector cache",
+    "01CA": "Choose the default drive",
+    "01D0": "V1.0",
+    "01D3": "HL = 0069h is undocumented",
+    "01D6": "Success",
+    "01D8": "HL = RAM disc extent",
+    "01DB": "DE = cache extent",
+    "01DF": "DE = requested RAM disc",
+    "01E0": "HL = current RAM disc",
+    "01E3": "Compare",
+    "01E6": "HL = requested",
+    "01E7": "Assume success if unchanged",
+    "01E8": "Changed: reformat M:",
+    "01EC": "Fails if files are open on M:",
+    "01ED": "HL = requested cache",
+    "01EE": "DE = current cache",
+    "01F2": "Compare without disturbing HL ...",
+    "01F5": "... ADD HL leaves Z alone",
+    "01F7": "Changed: flush and rebuild the cache",
+    "01FB": "Is BC zero?",
+    "0201": "Yes: copying 64K would be a disaster",
+    "0202": "Switch in the page (A = old page)",
+    "0205": "Copy, then fall into SET_PAGE to restore the old page",
+    "0209": "B = page wanted",
+    "020D": "Page currently switched in",
+    "0210": "Will be returned in A",
+    "0211": "Already there?",
+    "0214": "Keep screen, ROM and lock bits",
+    "0217": "Merge in the new page",
+    "0219": "P/V = IFF2 (were interrupts on?)",
+    "021B": "LD leaves the flags alone",
+    "0220": "System variable first ...",
+    "0221": "... then the port, with no interrupt between",
+    "0223": "Interrupts were off: leave them off",
+    "0227": "A = previous page",
+    "022B": "512 bytes each: high byte = number * 2",
+    "022D": "Address = C000h + (number * 512) within the page",
+    "0233": "Top two bits pick the page",
+    "0236": "0, 2, 4 or 6",
+    "0238": "4 and 6 are used as they are",
+    "023B": "0 and 2 become 1 and 3",
+    "023E": "Same page at both ends?",
+    "0241": "Yes: one plain LDIR will do",
+    "0248": "BC = bytes with destination below C000h",
+    "024B": "Copy them with the source page in",
+    "0250": "Now switch to the destination page",
+    "0251": "Measure against the source instead",
+    "0252": "BC = bytes with source below C000h",
+    "0256": "Copy them",
+    "0259": "Anything left has both ends paged",
+    "025F": "No: finished",
+    "0260": "Remember the interrupt state",
+    "0262": "The bounce buffer may hold the caller's data",
+    "0264": "Carry clear = save BFE0h-BFFFh",
+    "0265": "Save the 32 bytes being borrowed",
+    "0268": "Do the transfer",
+    "026B": "Carry set = put them back",
+    "0270": "Interrupts were off on entry",
+    "0276": "32 bytes",
+    "0279": "Safe place in page 7",
+    "027C": "Top of page 2",
+    "027F": "Saving",
+    "0281": "Restoring: swap direction",
+    "0288": "HL = bytes still to go",
+    "028B": "More than 255?",
+    "0290": "Fewer than 32?",
+    "0294": "A full hop",
+    "0297": "Subtract this hop from the count",
+    "029E": "IX = remaining count",
+    "02A1": "Nothing left to move?",
+    "02A7": "A = source page",
+    "02A8": "BC = hop length",
+    "02AB": "Page to bounce buffer",
+    "02B7": "A = destination page",
+    "02BA": "Bounce buffer to page",
+    "02C2": "Next hop",
+    "02C8": "Distance from DE up to C000h",
+    "02CE": "Wholly paged",
+    "02D0": "Starts exactly at C000h",
+    "02D6": "Is the whole block shorter than that?",
+    "02DB": "BC = distance to C000h",
+    "02E1": "IX = what remains above C000h",
+    "02E9": "Enabling",
+    "02EB": "Disabling: no routine",
+    "02F8": "Is an ALERT routine installed?",
+    "0300": "No: force NZ with carry clear = cancel",
+    "0303": "Build the message",
+    "030A": "DE = where the reply keys go",
+    "030B": "'rRiIcC'",
+    "0316": "A = key the user pressed",
+    "031A": "Matching reply values",
+    "031F": "End of list: an unknown key means cancel",
+    "0323": "Is this the key?",
+    "0324": "Fetch its value (flags kept)",
+    "032C": "1 -> 0 (Z), 2 -> 1 (NZ), 0 -> borrow",
+    "032E": "So carry set unless cancelled",
+    "0330": "A = original error number",
+    "0338": "Message 0Ah",
+    "033E": "Return its address in HL",
+    "0343": "Terminate it",
+    "0349": "Drop the token flag",
+    "034B": "Messages are FFh-terminated, back to back",
+    "0354": "End of a message?",
+    "0357": "Skip as many as needed",
+    "0366": "Plain ASCII",
+    "0369": "FEh = drive letter",
+    "036D": "FDh = track number",
+    "0371": "FCh = sector number",
+    "0373": "Anything else is another message",
+    "0375": "Sector (logical, so it counts from 0)",
+    "037E": "D = 0: suppress leading zeros",
+    "037F": "Hundreds",
+    "0385": "Tens",
+    "038C": "Units are always printed",
+    "0395": "Count how many times it goes",
+    "0397": "Gone too far",
+    "0399": "Keep the smaller value",
+    "039D": "HL = remainder",
+    "03A1": "From now on zeros are printed",
+    "03A4": "A leading zero: print nothing",
+    "04E5": "ADD HL,HL is the quickest shift",
+    "0500": "16 drives from 'A'",
+    "0507": "Does it have an XDPB?",
+    "050A": "Yes: done",
+    "050E": "None at all: fall back on 'A'",
+    "0518": "Bit 0 = read access",
+    "0520": "Bit 1 = write access",
+    "0529": "Bit 7 = open",
+    "0533": "Is it open already?",
+    "0537": "Yes: refuse",
+    "053D": "First byte ...",
+    "0542": "BUG: 38h more bytes makes 39h in all, one too many. It should be 37h",
+    "0545": "Also zeroes the user number of the next FCB",
+    "054E": "16 files, 0-15",
+    "0554": "One FCB before the table",
+    "0563": "Fetch its access byte",
+    "056E": "Ask for exclusive use ...",
+    "0572": "... of this file",
+    "0577": "Put the access byte back",
+    "057C": "18 FCBs",
+    "0584": "D = its access byte",
+    "0586": "A = its drive",
+    "0589": "Open at all?",
+    "0592": "Same drive?",
+    "0596": "Are we opening the whole drive?",
+    "059B": "Is that one a whole-drive file?",
+    "059E": "Otherwise compare user and name",
+    "05A9": "Bit 2 (shared) down to bit 0",
+    "05AD": "H = what others may do",
+    "05AF": "What the other file does",
+    "05B1": "Anything outside our allowance?",
+    "05B6": "Yes: access denied",
+    "05B8": "On to the next FCB",
+    "05C5": "Log the drive in",
+    "05CD": "18 FCBs",
+    "05D3": "Open?",
+    "05D9": "On this drive?",
+    "05DE": "Yes: flush it",
+    "05FD": "Open?",
+    "0602": "On the same drive?",
+    "0606": "Holding a sector?",
+    "060F": "Is it this sector? Low byte ...",
+    "0614": "... and high",
+    "0617": "Yes: IX = its XDPB",
+    "061A": "Let go of the buffer",
+    "062F": "Must not be in use",
+    "0632": "Parse the name, refusing wildcards",
+    "0635": "Log the drive in",
+    "0638": "L = access mode, H = file number",
+    "063C": "Record the access mode",
+    "0642": "Anyone else using it?",
+    "0645": "Look for a matching directory entry",
+    "064D": "Not there: go and create it",
+    "064F": "Open action",
+    "0651": "0: file already exists",
+    "0655": "Not action 1",
+    "0657": "Open it ...",
+    "065A": "... and read any header",
+    "0660": "Not action 2",
+    "0662": "Open it, position at 0",
+    "0665": "Work out its length from the directory",
+    "066C": "Not action 3",
+    "066E": "Erase any existing .BAK",
+    "0671": "Rename the current file to .BAK",
+    "0677": "Bad parameter unless ...",
+    "0679": "... it is action 4",
+    "067A": "Erase the current file",
+    "067F": "Create action",
+    "0681": "0: file not found",
+    "0685": "Not action 1",
+    "0687": "Make a directory entry ...",
+    "068A": "... and write a header",
+    "0690": "Bad parameter unless ...",
+    "0692": "... it is action 2",
+    "0693": "Make a directory entry only",
+    "0697": "Z = newly created",
+    "069C": "A = FFh, NZ = opened existing file",
+    "06A2": "Bit 7 = open",
+    "06A4": "One more file open on this drive",
+    "06AE": "Bit 1 = write access",
+    "06B0": "Access denied if opened for reading only",
+    "06B2": "Check the write-protect tab",
+    "06B5": "Extent 0",
+    "06B8": "Reserve a directory slot",
+    "06C0": "Entry needs writing, even if the file stays empty",
+    "06C4": "Copy the entry into the FCB",
+    "06CD": "Write access wanted?",
+    "06D0": "No: done",
+    "06D1": "BUG: HL is FCB+20h here, not the start of the FCB",
+    "06D4": "Check the write-protect tab",
+    "06D8": "\"End of file\" really means ...",
+    "06DC": "(any other error passes through)",
+    "06DD": "... \"file not found\"",
+    "06E3": "Temporary FCB",
+    "06E9": "Copy the whole FCB",
+    "06EC": "Change the type to 'BAK'",
+    "06FB": "Erase it",
+    "0700": "\"File not found\" is fine",
+    "0702": "Success",
+    "0709": "D = drive, E = access mode",
+    "070F": "User number 22h marks a whole-drive FCB",
+    "071A": "BUG: finds the XDPB but does not log the disc in",
+    "071D": "Any files open on the drive?",
+    "0721": "DE = number of blocks",
+    "0728": "Blocks to 128-byte records",
+    "072E": "Add reserved tracks, convert to sectors",
+    "0731": "Sectors to 256-byte units",
+    "0735": "Store as the top two bytes of EOF",
+    "073D": "Mark it open",
+    "0746": "Header, data, then directory",
+    "074A": "Release the FCB",
+    "0750": "Open for writing?",
+    "0753": "No: nothing to do",
+    "0754": "Update the +3DOS header",
+    "0757": "Release the current sector",
+    "075A": "Write dirty buffers",
+    "075D": "Write the directory entry",
+    "076C": "Open for writing?",
+    "076E": "No: just release it",
+    "0772": "A new entry that never reached the disc?",
+    "0776": "Give the directory slot back",
+    "0779": "Give its blocks back",
+    "077C": "Drop its dirty buffers",
+    "0783": "No longer open",
+    "0785": "One fewer file open on the drive",
+    "0788": "Last one: log the drive out",
+    "079B": "Does the file have one?",
+    "079E": "No: done",
+    "079F": "Remember the file pointer",
+    "07A9": "Keep the result while ...",
+    "07AA": "... the pointer goes back",
+    "07AF": "Offset 11: file length",
+    "07B6": "The 24-bit EOF",
+    "07C0": "Top byte of the 32-bit length",
+    "07C5": "The caller's 8 header bytes",
+    "07CF": "New checksum",
+    "07DC": "Signature, soft EOF, issue number",
+    "07E5": "Version 0",
+    "07EB": "116 zeros take it up to byte 126",
+    "07F5": "Byte 127: checksum",
+    "07FD": "This file has a header",
+    "0801": "Z if the checksum matches",
+    "0804": "Error or empty file",
+    "0808": "Compare 10 signature bytes",
+    "0819": "Version byte",
+    "081E": "Must be 0",
+    "0822": "Read the 24-bit file length",
+    "0831": "Skip the top byte",
+    "0835": "Read the caller's 8 bytes",
+    "0844": "Position after the header",
+    "084D": "End of file just means no header",
+    "0852": "Back to the start of the file",
+    "0859": "Start from a length of zero ...",
+    "085C": "BUG: clears EOF_MAX+1 and +2, not EOF_MAX itself",
+    "0860": "(clears +2 a second time)",
+    "0863": "Look at every extent of the file",
+    "086A": "Records to bytes: multiply by 128",
+    "086E": "H = EOF_MAX, the lowest byte; L is cleared next",
+    "0873": "as a shift right by one bit of (records * 256)",
+    "087B": "8 MB or more?",
+    "087D": "File too big",
+    "0880": "Store in FCB EOF, high byte first",
+    "088D": "Does the entry belong to this file?",
+    "0894": "A:HL = last record + 1 of this extent",
+    "0899": "Compare with the largest so far",
+    "08A5": "It is larger: keep it",
+    "08AF": "Carry set, NZ = keep scanning",
+    "08B5": "IX = FCB+30h",
+    "08BF": "NZ if there is a header",
+    "08CB": "Bring the disc up to date first",
+    "08D4": "D = old access, E = new",
+    "08D8": "Would the new mode clash?",
+    "08DF": "Asking for write access?",
+    "08E3": "BUG: HL is FCB+20h, so this tests the file position, not the read-only bit",
+    "08E6": "Check the write-protect tab",
+    "08EB": "Still open",
+    "08EF": "Put the old mode back",
+    "08F5": "Log the drive in",
+    "08FE": "Just asking",
+    "0914": "Just asking",
+    "0917": "Is there such a drive?",
+    "0924": "Use the first temporary FCB",
+    "0927": "Parse the name",
+    "092E": "Not while anyone has it open",
+    "0931": "Check the write-protect tab",
+    "093B": "Match, treating password entries as part of the file",
+    "093F": "Read-only?",
+    "0942": "Yes: stop here",
+    "0945": "A = 0: free its blocks",
+    "094B": "E5h marks the entry as unused",
+    "094D": "Put it back in the directory buffer",
+    "0951": "One more free entry",
+    "0954": "A = FFh: found something, and keep going",
+    "0970": "Old name in the second temporary FCB",
+    "097B": "New name in the first",
+    "0987": "Both names on the same drive?",
+    "098B": "Cannot rename between drives",
+    "098E": "Check the write-protect tab",
+    "0998": "Look for the new name",
+    "09A0": "Found it?",
+    "09A1": "File already exists",
+    "09A4": "Now rename each entry",
+    "09AD": "Nothing matched yet",
+    "09B4": "BUG: an error leaves without writing earlier changes",
+    "09B9": "File not found",
+    "09BB": "Something changed: write it out",
+    "09C4": "Attributes to set",
+    "09C7": "C = FFh: set",
+    "09CE": "Attributes to clear",
+    "09D1": "C = 0: clear. This runs second, so clearing wins",
+    "09D8": "Discard bit 7",
+    "09D9": "f1 to f4",
+    "09DF": "Skip f5 to f8",
+    "09E3": "t1 to t3",
+    "09E6": "Not selected: leave it alone",
+    "09E8": "Clear it ...",
+    "09EC": "... which was all that was wanted",
+    "09EE": "... or set it",
+    "09F8": "Read-only files cannot be renamed",
+    "0A02": "Keep the password-entry bit",
+    "0A04": "Merge in the new user number",
+    "0A09": "New name and type",
+    "0A10": "Write the entry to the directory buffer",
+    "0A14": "A = FFh: found something, and keep going",
+    "0A21": "Entry 0 is already there",
+    "0A2F": "Make the directory current",
+    "0A35": "Scan it",
+    "0A38": "B = count, C = size",
+    "0A42": "Always carry on scanning",
+    "0A45": "Does it match the pattern?",
+    "0A4C": "Listing system files too?",
+    "0A54": "t2 = system attribute",
+    "0A57": "Skip it",
+    "0A58": "Start with entry 0",
+    "0A5C": "At or before the preloaded name?",
+    "0A5F": "Yes: the caller has had this one",
+    "0A60": "C = size, B = entries in use",
+    "0A65": "Next 13-byte slot",
+    "0A6B": "One fewer slot free",
+    "0A6E": "Buffer full: drop it",
+    "0A6F": "End of the list: add it here",
+    "0A71": "Compare with the name in this slot",
+    "0A74": "Sorts after it: keep looking",
+    "0A76": "Same name: another extent of the same file",
+    "0A7A": "Sorts before it: make room",
+    "0A7F": "Entries to move = size - 1",
+    "0A83": "* 13 ...",
+    "0A87": "HL = address of the last slot",
+    "0A8C": "BC = bytes from here to there",
+    "0A93": "Move up by one slot ...",
+    "0A9B": "... unless this is the last",
+    "0A9D": "The last entry falls off the end",
+    "0AA4": "Copy name and type",
+    "0AA9": "Size starts at zero",
+    "0AB0": "Count up, but not past the size",
+    "0AB9": "HL = K used by this extent",
+    "0AC1": "Add it to the entry's size",
+    "0ACC": "Name and type",
+    "0AD0": "Doubling drops the attribute bit",
+    "0AEB": "A '?' anywhere?",
+    "0AF8": "Digits first?",
+    "0AFB": "No (or a number over 15): must be a drive letter",
+    "0AFD": "After a user number the drive letter is optional",
+    "0B06": "E = first digit",
+    "0B0A": "Second digit?",
+    "0B10": "E = first * 10 + second",
+    "0B1C": "Over 15? Then it is quietly ignored",
+    "0B1F": "Store the user number",
+    "0B25": "'A' ...",
+    "0B29": "... to 'P'",
+    "0B2D": "Store it",
+    "0B48": "Assume the default drive ...",
+    "0B51": "... and default user",
+    "0B55": "First non-space character",
+    "0B58": "Empty: matches everything",
+    "0B5C": "Look ahead for a colon",
+    "0B68": "No colon: straight to the name",
+    "0B6A": "Parse user and drive",
+    "0B72": "A colon must follow",
+    "0B75": "Anything after it?",
+    "0B7A": "Nothing: fill with '???????????'",
+    "0B81": "Cannot start with a dot",
+    "0B84": "Up to 8 characters",
+    "0B8A": "Then a type of up to 3",
+    "0B8E": "Must be separated by a dot",
+    "0B97": "Control characters end the field",
+    "0B99": "So do these",
+    "0BA2": "Too long?",
+    "0BA4": "'*' fills the rest with '?'",
+    "0BAE": "Not a space: carry on",
+    "0BB0": "Skip trailing spaces",
+    "0BB4": "Pad with spaces",
+    "0BDC": "Ignore bit 7",
+    "0BE9": "Bit 7 marks the end of the list",
+    "0C27": "IX = XDPB, with the format identified",
+    "0C2B": "Directory already scanned?",
+    "0C34": "Clear the allocation bitmap",
+    "0C37": "'Logging in': record checksums, do not compare them",
+    "0C3B": "Free entry count = 0",
+    "0C42": "Scan as far as the last possible entry",
+    "0C45": "BC tracks the last entry in use",
+    "0C4E": "No need to scan past it in future",
+    "0C58": "Logged in",
+    "0C5C": "Finished recording checksums",
+    "0C68": "Unused entry?",
+    "0C6A": "Count it",
+    "0C6D": "Highest entry in use so far",
+    "0C6F": "A = FFh: mark its blocks as used",
+    "0C81": "Already in the FCB?",
+    "0C86": "Save the one that is",
+    "0C94": "Clear the record count and block list",
+    "0C9C": "Fetch the directory entry",
+    "0CA4": "BUG: noted as 'does not exist' even when the cause was a disc error",
+    "0CA8": "Already in the FCB?",
+    "0CB1": "Known not to exist?",
+    "0CB3": "Yes: create it",
+    "0CB9": "Save the current one",
+    "0CC2": "Only 'does not exist' leads to a new one",
+    "0CC7": "Reserve a directory slot",
+    "0CCF": "Bits 0 and 1: changed, new",
+    "0CD2": "Neither: nothing to do",
+    "0CD3": "New, but nothing was ever put in it?",
+    "0CD5": "Then forget it",
+    "0CD8": "Is it new?",
+    "0CDC": "No: find the existing entry",
+    "0CE3": "Extent missing",
+    "0CE9": "Yes: find an unused entry",
+    "0CF0": "Is there a date-stamp entry to clear?",
+    "0CFF": "Copy the FCB's 32 directory bytes ...",
+    "0D0B": "... into the directory buffer",
+    "0D0E": "BUG: writes the disc, but the outcome is never tested",
+    "0D15": "No longer marked as changed",
+    "0D17": "Always reports success",
+    "0D1A": "Extent bits that matter",
+    "0D21": "S2 = record / 4096",
+    "0D29": "Extent = (record / 128) and 31",
+    "0D3A": "Compare S2",
+    "0D40": "Compare the extent, ignoring masked bits",
+    "0D45": "The same",
+    "0D63": "Same user?",
+    "0D65": "Same name?",
+    "0D6B": "FFh in the FCB matches any extent",
+    "0D6E": "Ignore the bits covered by the extent mask",
+    "0D7D": "FFh matches any S2 as well",
+    "0D86": "Users 10h-1Fh are password entries for 0-0Fh",
+    "0D9F": "'?' matches anything",
+    "0DA4": "Ignore attribute bits",
+    "0DB1": "Forget cached directory sectors if they are over 2 seconds old",
+    "0DB4": "First entry",
+    "0DB9": "16 entries in each sector",
+    "0DBE": "Fetch the next directory sector",
+    "0DCB": "Entries are copied to page 7",
+    "0DCE": "HL = entry, DE = DIR_ENTRY",
+    "0DD9": "Call the callback",
+    "0DDE": "Error",
+    "0DE0": "Found",
+    "0DE2": "Any more?",
+    "0DEA": "Drop the saved page",
+    "0E01": "4 entries to a record",
+    "0E06": "DE = sector on disc",
+    "0E09": "Fetch it through the cache",
+    "0E10": "A = its checksum",
+    "0E13": "Beyond the area being checked",
+    "0E15": "Logging in?",
+    "0E1B": "Yes: record it",
+    "0E1C": "As expected?",
+    "0E20": "No: drop every clean buffer for this drive",
+    "0E23": "'Disk changed, please replace'",
+    "0E28": "Not retrying",
+    "0E3D": "DE = sector",
+    "0E41": "Owner 1 = the directory",
+    "0E44": "Find the buffer and mark it dirty",
+    "0E51": "HL = place in the sector",
+    "0E55": "From page 7",
+    "0E5F": "Update the stored checksum too",
+    "0E80": "Checked area, in records",
+    "0E86": "Drop the 'permanent' bit",
+    "0E89": "First sector beyond it",
+    "0E8C": "Relies on SHR_DE having shifted out a zero",
+    "0E99": "512 bytes",
+    "0EA8": "One byte for each directory sector",
+    "0EB0": "First directory sector",
+    "0EC0": "First type character: t1",
+    "0EC5": "Attribute bit to carry",
+    "0ED1": "Bytes = DSM / 8 + 1",
+    "0EDF": "AL0 and AL1: blocks used by the directory",
+    "0EEE": "Byte = block / 8",
+    "0EF9": "Bit = 7 - (block and 7)",
+    "0F05": "Replace just that bit",
+    "0F12": "8 bits, from the top",
+    "0F17": "Free",
+    "0F1D": "Disc full",
+    "0F28": "Claim it",
+    "0F2A": "Block = DSM - blocks left",
+    "0F3A": "The directory entry has changed",
+    "0F45": "Users 0-15 only: skip labels, passwords and stamps",
+    "0F4A": "Block list",
+    "0F4E": "16 bytes",
+    "0F55": "More than 256 blocks?",
+    "0F5C": "Then numbers are 16 bits",
+    "0F61": "Unused",
+    "0F64": "Ignore numbers past the end of the disc",
+    "0F94": "One more block",
+    "0F9A": "Blocks are 1K when BSH = 3",
+    "0FDC": "Any free entries?",
+    "0FE3": "This entry is new ...",
+    "0FE5": "... and now exists",
+    "0FE7": "One fewer free",
+    "0FFD": "Search the whole directory this time",
+    "1000": "First E5h entry",
+    "1010": "It now has a real slot",
+    "1016": "None, despite the count",
+    "1018": "Raise the last-in-use limit if needed",
+    "102B": "Give the reservation back",
+    "103D": "BUG: bit 2 should be set here",
+    "1049": "Entries left to the end of the group of four",
+    "1051": "BUG: runs past DIR_ENTRY into unrelated memory",
+    "1059": "Date-stamp entry?",
+    "105C": "Which of its three fields?",
+    "10AA": "Carry into the upper bytes",
+    "10AF": "Different half of the 256-byte page?",
+    "10B4": "Or different upper bytes?",
+    "10C1": "The record must be located again",
+    "10D9": "24-bit compare",
+    "10E0": "EOF is already high enough",
+    "10E5": "EOF = file pointer",
+    "10F4": "Not open for reading",
+    "10F5": "Address after the last byte",
+    "10FD": "Work out how much was missed",
+    "1109": "HL = EOF - position - 1",
+    "1121": "At or past EOF",
+    "1123": "Count - 1, so that 0 means 64K",
+    "1124": "Enough left in the file?",
+    "1129": "Yes: read it all",
+    "112B": "No: read what there is ...",
+    "1130": "... and then report end of file",
+    "1138": "On a record boundary?",
+    "1144": "At least 128 bytes to go?",
+    "114A": "Read a whole record",
+    "1164": "Caller's page in",
+    "1168": "Page 7 back",
+    "1176": "Find it in the cache",
+    "117C": "Move the pointer on",
+    "1183": "DE = address, C = page",
+    "119E": "128 fewer to go",
+    "11B8": "24-bit compare: position with EOF",
+    "11C0": "End of file",
+    "11C7": "Soft EOF?",
+    "11D1": "Record already located?",
+    "11DF": "Offset within the record",
+    "11E5": "Add the record's address",
+    "11F6": "Move on one byte",
+    "120E": "Extend the file, even after an error",
+    "1224": "On a record boundary?",
+    "122F": "At least 128 bytes to go?",
+    "1235": "Write a whole record",
+    "126B": "The sector has changed",
+    "12AC": "Record already located?",
+    "12B9": "The sector has changed",
+    "12C2": "Address of the byte",
+    "12D8": "Move on one byte",
+    "12F1": "Position after the header",
+    "131A": "127 bytes",
+    "132F": "Holding one?",
+    "1333": "Changed?",
+    "1340": "Mark its buffer dirty",
+    "1348": "Clear 'holding', 'changed' and 'ready'",
+    "134F": "Whole-drive file?",
+    "1356": "Sectors are numbered directly",
+    "135C": "Get or create the extent",
+    "1360": "Get or allocate the block",
+    "136A": "Is it past the extent's record count?",
+    "136D": "Yes: raise the count",
+    "137E": "Whole-drive file?",
+    "1388": "DE = record number",
+    "1391": "Already holding a sector?",
+    "1398": "And is it the same record?",
+    "13A5": "Let go of the old one",
+    "13AE": "Remember the record number",
+    "13B5": "Call the mapping routine",
+    "13BE": "Sector number",
+    "13C2": "Address of the record in the cache",
+    "13C7": "And its page",
+    "13CD": "'Holding a sector' and 'record ready'",
+    "13F1": "Which block?",
+    "13F7": "Already allocated",
+    "13F9": "Claim a free one",
+    "13FE": "Put it in the FCB's block list",
+    "140B": "First record of a sector?",
+    "140E": "And past the end of the file?",
+    "1411": "Z = no need to read the sector first",
+    "1424": "Which block?",
+    "142A": "Is the record within the extent?",
+    "1442": "Block to records",
+    "1445": "Add reserved tracks, convert to sectors",
+    "1449": "Split the offset into sector and byte",
+    "145C": "Record within the block",
+    "1460": "* 128 = byte offset",
+    "1466": "Block index",
+    "146E": "8 or 16-bit block numbers?",
+    "1475": "16-bit: 8 to an extent",
+    "1480": "8-bit: 16 to an extent",
+    "1487": "Never allocated?",
+    "1497": "Record count within the extent",
+    "149D": "Extent number",
+    "14AB": "The directory entry has changed",
+    "14C6": "Extent * 128",
+    "14D1": "Record count",
+    "14D3": "Over 128 is treated as 128",
+    "14E0": "S2 * 4096",
+    "14EB": "Offset within the sector",
+    "14F7": "Four records to a sector",
+    "14FD": "Total sectors on the disc",
+    "150E": "Past the end?",
+    "1512": "End of file",
+    "1535": "Write everything outstanding",
+    "1538": "Failed: leave it as it is",
+    "1539": "Both lists empty",
+    "1542": "Count = 0, first buffer = D",
+    "1546": "Control blocks",
+    "154A": "16 at most",
+    "154C": "The first uses page 7 at E090h",
+    "1551": "It always exists, even with a cache size of 0",
+    "1557": "Count another buffer",
+    "155E": "Where is it?",
+    "156A": "Link it into the free list",
+    "1586": "End of the list?",
+    "158A": "Uncached",
+    "1593": "Same drive?",
+    "1598": "Same sector?",
+    "15A5": "Any free?",
+    "15AA": "No: walk to the end of the list",
+    "15B5": "Is it the last?",
+    "15BA": "Detach any files using it",
+    "15BD": "Write it out if dirty",
+    "15C1": "Move it to the free list",
+    "15CA": "Clean, no owner",
+    "15D3": "Drive and sector",
+    "15F4": "The RAM disc bypasses the cache",
+    "15FF": "Cached already?",
+    "1607": "No: read it from disc",
+    "160C": "The RAM disc bypasses the cache",
+    "161E": "Move it to the front of the list",
+    "163B": "Dirty",
+    "163E": "Who to blame, for DOS ABANDON",
+    "1645": "Return the buffer's address and page",
+    "1653": "Used within the last 2 seconds?",
+    "165A": "Last directory sector",
+    "1672": "BC = highest sector to drop",
+    "1683": "This drive?",
+    "1689": "Within range?",
+    "1690": "Detach files first",
+    "1698": "Dirty ones must stay",
+    "169E": "Free it",
+    "16FC": "IX = its drive's XDPB",
+    "171F": "Any sector will do to begin with",
+    "1728": "Is there a lower one?",
+    "1731": "Write it, then start again",
+    "176F": "Clean",
+    "1772": "No owner",
+    "17D0": "The disc in unit 0 is A:",
+    "17D5": "A: working fields",
+    "17E0": "Drive table entry for A:",
+    "17E6": "B: working fields",
+    "17F1": "B: is unit 1, if it exists",
+    "184A": "(HL is not used)",
+    "1851": "'A' to 'P'",
+    "1856": "Index the drive table",
+    "1865": "Zero means no such drive",
+    "1878": "Could the disc have been changed?",
+    "1880": "Yes: identify it",
+    "1887": "Freeze flag",
+    "188C": "Run the drive's login routine",
+    "188F": "Not logged in anyway",
+    "1897": "A disc with files open is trusted ...",
+    "1898": "... so stay logged in",
+    "1899": "Used within the last 2 seconds?",
+    "18A4": "Not logged in",
+    "18A8": "Drop all its buffers",
+    "18AB": "Permanent drive (M:)?",
+    "18B4": "Read FRAMES without an interrupt in the middle",
+    "18C2": "Time last used ...",
+    "18CB": "... + 100 frames",
+    "18D2": "Carry if that is still to come",
+    "18DD": "Last used = now",
+    "18FD": "Only floppies need checking",
+    "1903": "Is the right disc in?",
+    "1906": "40-track disc in an 80-track drive?",
+    "190E": "Drive ready?",
+    "1910": "No: A = 0, not ready",
+    "1911": "Write-protected?",
+    "191D": "Only unit 0 can be shared",
+    "1923": "Is this drive's disc the one in there?",
+    "1929": "It will be",
+    "192E": "Ask for it",
+    "1939": "'Please put the disk for x: ...'",
+    "1945": "Does B: exist now?",
+    "1949": "Yes: log it out",
+    "194F": "Sharing unit 0: keep the routine",
+    "1951": "Unit 1: no routine is needed",
+    "1958": "BUG: UNIT0_DRIVE may still say B:, and the next use of A: then calls address 0",
+    "195B": "B: does not exist until proved otherwise",
+    "1965": "Its unit",
+    "1970": "Unit 1: is there a second drive?",
+    "1975": "Put B: in the drive table",
+    "198B": "Detect the format",
+    "198F": "512-byte sectors only",
+    "1994": "Unrecognised format",
+    "1997": "Bitmap must fit in 45 bytes (360 blocks)",
+    "19A1": "Checksum up to 64 records of directory",
+    "19B0": "Larger directory: checksum just the first 256 entries",
+    "19C2": "Reserved tracks ...",
+    "19D1": "... times records per track",
+    "19DA": "Four records to a sector",
+    "19E2": "Sectors to records",
+    "19ED": "Divide by records per track",
+    "19F7": "Remainder, back to sectors",
+    "1A21": "Call it",
+    "1A27": "Worked",
+    "1A28": "Failed: ask the user",
+    "1A2B": "Retry",
+    "1A48": "Reserved tracks = first buffer",
+    "1A4F": "Total tracks - reserved = size",
+    "1A54": "Does M: exist?",
+    "1A59": "Fails if files are open",
+    "1A5E": "Start from a template disc specification",
+    "1A6D": "No M: yet",
+    "1A71": "Too small to be useful: leave it out",
+    "1A74": "Tracks = first buffer + size",
+    "1A78": "Buffers below it become reserved tracks",
+    "1A84": "Fill with E5h, as when formatting a disc",
+    "1A9D": "Work out the DPB",
+    "1AA4": "'Permanent', and nothing to checksum",
+    "1AA8": "M: now exists",
+    "1AB7": "One sector per track, so E must be 0",
+    "1AC2": "Within the RAM disc?",
+    "1AD0": "Log in A:",
+    "1AD3": "Then log it out, which fails if files are open",
+    "1AD9": "Read sector 0",
+    "1AE4": "512 bytes",
+    "1AF5": "Must add up to 3",
+    "1AF7": "Not bootable",
+    "1AFA": "No way back from here",
+    "1AFB": "Copy it to FE00h in page 3",
+    "1B07": "Then put a small stub below it",
+    "1B1A": "All-RAM paging, pages 4, 7, 6, 3",
+    "1B1F": "Go",
+    "1B24": "Skip the disc specification at the start of the sector",
+    "1B33": "Keep only the MFM bit",
+    "1B35": "0Dh = format track",
+    "1B3A": "Sector size code and sectors per track",
+    "1B43": "Filler byte and gap length",
+    "1B4A": "6 command bytes",
+    "1B53": "11h = scan equal",
+    "1B58": "Step of 1 rather than a data length",
+    "1B5E": "06h = read data",
+    "1B65": "Skip flag does not apply to writing",
+    "1B67": "05h = write data",
+    "1B69": "Common part",
+    "1B6C": "Logical to physical sector number",
+    "1B72": "Copy protection hook?",
+    "1B77": "Let it alter the track and sector IDs",
+    "1B7B": "Sector ID to look for",
+    "1B7E": "Size code, and stop after this sector",
+    "1B85": "Gap length",
+    "1B8D": "Track and head IDs",
+    "1B90": "9 command bytes",
+    "1B98": "Data length: unused with 512-byte sectors",
+    "1B9C": "Buffer address",
+    "1BA1": "Buffer page",
+    "1BA4": "Work out the side",
+    "1BA8": "Command byte, then unit and head",
+    "1BAB": "Bytes to transfer",
+    "1BB8": "How are the sides arranged?",
+    "1BBC": "Single sided",
+    "1BBE": "Not alternating",
+    "1BC0": "Alternating: bit 0 is the side",
+    "1BC8": "Successive: past the last track of side 0?",
+    "1BCE": "Side 1 runs from the last cylinder back to 0",
+    "1BD5": "Bit 2 = head",
+    "1BF1": "Limit the transfer",
+    "1C0D": "Refuse a 40-track disc in an 80-track drive",
+    "1C1D": "ST2 bit 3 = scan equal satisfied",
+    "1C3D": "Sector number from the ID",
+    "1C4F": "Start it and wait for speed",
+    "1C52": "Run, with retries",
+    "1C55": "Start the motor-off countdown",
+    "1C80": "Assume the +3 format to begin with",
+    "1C84": "Track 0",
+    "1C87": "Read any sector ID",
+    "1C90": "41h-49h?",
+    "1C95": "C1h-C9h?",
+    "1CA0": "Read 10 bytes of the first sector",
+    "1CB2": "Wrong sector numbers count as ...",
+    "1CB7": "... an unrecognised format",
+    "1CBE": "Are all 10 bytes the same?",
+    "1CC7": "Yes, as on a blank disc: it is a +3 disc",
+    "1CCC": "Only types 0-3 are known",
+    "1CD5": "Can this drive read it?",
+    "1CE1": "10 bytes for each specification",
+    "1CF1": "First sector number by type",
+    "1D02": "Sidedness",
+    "1D07": "Tracks per side",
+    "1D0C": "Sectors per track",
+    "1D16": "Read/write gap",
+    "1D1B": "Format gap",
+    "1D1E": "Sector size = 128 << code",
+    "1D2A": "MFM, skip deleted data",
+    "1D38": "PSH and PHM",
+    "1D43": "SPT = sectors * records per sector",
+    "1D55": "BSH and BLM",
+    "1D62": "OFF: reserved tracks",
+    "1D74": "Double sided?",
+    "1D78": "Then twice as many tracks",
+    "1D79": "Less the reserved ones",
+    "1D7C": "Times sectors per track",
+    "1D83": "Sectors to blocks",
+    "1D8B": "DSM = last block",
+    "1D94": "More than 256 blocks?",
+    "1D9D": "EXM",
+    "1DA2": "Bitmap: two bits for each block",
+    "1DAB": "Directory blocks",
+    "1DAF": "None given: allow for the capacity ...",
+    "1DB2": "... with at least 2",
+    "1DBB": "One bit for each directory block",
+    "1DC2": "AL0 and AL1",
+    "1DC8": "32 entries to each 1K",
+    "1DD3": "DRM = last entry",
+    "1DDF": "CKS",
+    "1DE6": "Hash table size",
+    "1DEA": "Return the disc type",
+    "1DF7": "Double-sided disc ...",
+    "1DFE": "... needs a double-sided drive",
+    "1E04": "80-track disc ...",
+    "1E09": "... needs an 80-track drive",
+    "1E14": "Track spacing already known?",
+    "1E19": "Sides already known?",
+    "1E29": "Cylinder 2, single sided",
+    "1E2E": "Cylinder 2, side 1, alternating",
+    "1E32": "Cylinder 2, side 1, successive",
+    "1E3F": "E = cylinder ID, D = head ID",
+    "1E4B": "Head 1 answered",
+    "1E4D": "No: single-sided drive",
+    "1E51": "Double-sided drive",
+    "1E56": "Did we land on cylinder 2?",
+    "1E5E": "80-track drive",
+    "1E61": "40-track drive",
+    "1E69": "80-track drive?",
+    "1E71": "80-track disc?",
+    "1E89": "Worked, or not worth retrying",
+    "1E8A": "'No data' may mean a different disc",
+    "1E8E": "Read any ID on the track",
+    "1EA0": "Compare its sector numbering with the XDPB",
+    "1EA8": "Different: disc changed",
+    "1EAB": "Same: A back to 4",
+    "1EB1": "Every eighth try ...",
+    "1EB5": "Every fourth try ...",
+    "1EBD": "... forget where the head is",
+    "1EC3": "... go to the innermost track first",
+    "1ED3": "Run it",
+    "1ED8": "How did it go?",
+    "1EE4": "Ready or write-protected?",
+    "1EE6": "Neither: nothing there",
+    "1F28": "FDC main status register",
+    "1F2D": "FFh gives carry",
+    "1F32": "Forget everything known about the drives",
+    "1F3C": "15 tries",
+    "1F41": "Motor off",
+    "1F47": "Five values are for this software",
+    "1F4F": "Step rate, for the FDC:",
+    "1F52": "(16 - n) * 2 ms in the top four bits",
+    "1F59": "Head unload time in the bottom four",
+    "1F5A": "Head load time and non-DMA bit",
+    "1F5D": "03h = Specify",
+    "1F7F": "Number of tries",
+    "1F83": "Do we know where the head is?",
+    "1F87": "No: go to track 0 and find out",
+    "1F90": "Now we do",
+    "1F94": "Already there?",
+    "1F99": "Track 0 is always done by recalibrating",
+    "1FA6": "Remember where the head is",
+    "1FA9": "Recalibrate failed: nudge the head to the innermost track",
+    "1FAD": "Position unknown",
+    "1FAF": "BUG: meant for 'drive not ready', but a successful nudge also sets Z, with carry set",
+    "1FB0": "Clear any pending interrupt",
+    "1FB5": "Out of tries: Z, carry clear",
+    "1FBC": "Steps to allow for",
+    "1FC0": "40-track disc in an 80-track drive?",
+    "1FCA": "Twice as many",
+    "1FCD": "07h = Recalibrate",
+    "1FDC": "How many steps is it?",
+    "1FE5": "0Fh = Seek",
+    "1FEF": "40-track disc in an 80-track drive?",
+    "1FF9": "Double-step",
+    "2002": "Wait for each step ...",
+    "200A": "... then for the head to settle",
+    "2010": "Sense Interrupt Status",
+    "2016": "Did it get there?",
+    "2026": "Expect 'seek end' for this unit",
+    "202D": "Just right",
+    "2033": "No interrupt pending at all",
+    "2036": "About some other drive?",
+    "203B": "Then ask again",
+    "2041": "Not ready?",
+    "204B": "ST0",
+    "204F": "Not ready: error 0",
+    "2055": "ST1",
+    "2056": "End of cylinder is normal without a terminal count",
+    "205A": "Write-protected: error 1",
+    "205F": "Bit 5: CRC error, 3",
+    "2064": "Bit 2: no data, 4",
+    "2068": "Bit 0: no address mark, 5",
+    "206C": "Anything else: 7",
+    "2079": "80h = none left",
+    "2098": "Count them",
+    "209E": "Bit 7: ready for a transfer?",
+    "20A1": "Bit 6 clear: no more results",
+    "20A4": "Port 3FFDh = data register",
+    "20AD": "Give the status time to settle",
+    "20B6": "Store the count first",
+    "20D2": "Wait for the erase head to switch off",
+    "20E1": "Paging value with the buffer's page",
+    "2108": "0Ah = Read ID",
+    "211C": "Ready?",
+    "2120": "It wants to talk, not listen: give up",
+    "2122": "Port 3FFDh = data register",
+    "2126": "Give the status time to settle",
+    "212E": "Stop any countdown first, so the interrupt cannot interfere",
+    "2134": "Already running?",
+    "213D": "Wait for it to get up to speed",
+    "2141": "13,640 loops = 100 ms",
+    "2158": "Running?",
+    "215C": "Start the countdown",
+    "2175": "P/V = were interrupts on?",
+    "2188": "Caller's page in",
+    "218D": "Bit 5 = still transferring",
+    "2198": "Got enough",
+    "21A0": "Finished?",
+    "21C5": "Data register to memory",
+    "21CB": "Bit 7: ready?",
+    "21CE": "Bit 5: still transferring?",
+    "21E0": "OUTI drops B to 3Fh before using it",
+    "21EF": "Put the paging back",
+    "21F7": "Always on, whatever the caller had",
+    "2327": "Start value for the first half-row",
+    "2329": "No keys yet",
+    "232C": "First half-row",
+    "2331": "1 = pressed",
+    "2334": "None on this row",
+    "2339": "A third key: give up",
+    "2345": "Next half-row",
+    "234C": "Caps shift with another key",
+    "234F": "Symbol shift with another key",
+    "2352": "Put the shift key in D",
+    "2355": "Both shifts",
+    "235C": "Two sets of key state",
+    "2364": "Count down to forgetting a released key",
+    "2378": "Same as the first set?",
+    "2380": "Or the second?",
+    "2382": "Find a free set",
+    "238D": "Hold for 5 scans",
+    "2390": "Delay before repeating",
+    "239C": "Turn it into a character",
+    "23A4": "FLAGS bit 5: new key",
+    "23AD": "Time to repeat?",
+    "23CD": "Digit or letter?",
+    "23D2": "K, L or C mode",
+    "23D5": "E mode",
+    "23D7": "Graphics mode",
+    "23EB": "Symbol shift?",
+    "23EF": "K mode?",
+    "23F3": "Caps lock?",
+    "23FA": "To lower case",
+    "23FD": "Keyword",
+    "240C": "Symbol shift?",
+    "244E": "Save CURCHL under HL",
+    "2453": "Save FLAGS and TV_FLAG",
+    "2458": "Save FLAGS2 and DF_SZ",
+    "245D": "Z = this is an alert",
+    "245E": "Call ROM 0's display routine",
+    "2463": "Put them all back",
+    "247F": "NZ = this is a change-disk request",
+    "3E00": "Park HL and AF",
+    "3E08": "HL = return address",
+    "3E09": "BC = the address after the CALL",
+    "3E0D": "Return past it",
+    "3E10": "BUG: read before interrupts are off",
+    "3E16": "Bit 2 off: ROM 0",
+    "3E1C": "From here on this is ROM 0's copy",
+    "3E1F": "Come back through here",
+    "3E23": "The routine to call",
+    "3E2C": "Go",
+    "3E2F": "BUG: read before interrupts are off",
+    "3E35": "Bit 2 on: ROM 2",
+    "3F00": "Park HL, BC and AF",
+    "3F0C": "HL = return address",
+    "3F0D": "BC = the address after the CALL",
+    "3F17": "7FFDh bit 4 off ...",
+    "3F25": "... and 1FFDh bit 2 on = ROM 2",
+    "3F2D": "From here on this is ROM 2's copy",
+    "3F30": "Come back through here",
+    "3F41": "Go",
+    "3F44": "BUG: read before interrupts are off",
+    "3F47": "1FFDh bit 2 off ...",
+    "3F55": "... and 7FFDh bit 4 on = ROM 1",
+    "6000": "ROM 1 for printing",
+    "6006": "Main screen",
+    "600B": "Do the tests",
+    "600F": "'The disk drive test passed'",
+    "6014": "FFh = the reason is already on screen",
+    "6016": "Say what went wrong",
+    "6019": "'The disk drive test failed'",
+    "601F": "'Press R to repeat, Q to quit'",
+    "602A": "To upper case",
+    "6038": "'Integral disk test V1.5'",
+    "6052": "'NO DISK INTERFACE !'",
+    "605C": "Start with unit 0",
+    "605F": "'Found Drive(s) :A'",
+    "606D": "'A': no second drive",
+    "6071": "'&B'",
+    "6088": "+3 format",
+    "608F": "Test drive A:",
+    "6095": "Then B: if there is one",
+    "60A1": "'Testing Drive'",
+    "60AF": "Is there a disc in it?",
+    "60B4": "'Remove disk from drive'",
+    "60BE": "'Insert side 1 of test disk.'",
+    "60D1": "'Formatting tracks.'",
+    "60D6": "E5h: the usual filler",
+    "60DB": "Tracks 19, 0 and 39",
+    "60F2": "Tracks 18, 1 and 38",
+    "6104": "Read them back",
+    "6132": "Now format all six with zeros",
+    "615A": "And read them back",
+    "617E": "'Remove disk from drive'",
+    "618B": "'Insert side 2 of test disk.'",
+    "61AB": "Write-protected?",
+    "61AF": "'Disk is not write-protected.'",
+    "61B8": "'Checking Data.'",
+    "61BD": "40 tracks, innermost first",
+    "61C0": "Expected byte = 17 * (track + 1)",
+    "61D2": "'Remove disk from drive'",
+    "61E2": "'Starting spin-speed test.'",
+    "61E7": "The first pass lines up with the index hole",
+    "61EA": "The second is the measurement",
+    "61EE": "Reset the number in the message to 00",
+    "61F9": "Nominal count",
+    "61FF": "'-' for slow",
+    "6203": "'+' for fast",
+    "620B": "Off the scale",
+    "620F": "99%",
+    "6221": "1% of nominal",
+    "6239": "'Spin speed difference'",
+    "623F": "Under 3% passes",
+    "6241": "'Spin speed is INCORRECT !'",
+    "6256": "Nine sectors",
+    "625D": "E = sector",
+    "6261": "BUG: E is overwritten, so it is always sector 0",
+    "6279": "512 bytes",
+    "628C": "'Data not read correctly.'",
+    "62A2": "Build the sector ID table",
+    "62B8": "Cylinder",
+    "62BA": "Head 0",
+    "62BD": "Sectors 1 to 9",
+    "62C2": "512 bytes",
+    "62E4": "Wait until the FDC is idle",
+    "62E8": "Read Data, MFM",
+    "62FB": "Sector FEh",
+    "6300": "1024-byte sectors",
+    "631F": "Ready yet?",
+    "6323": "No: count",
+    "632B": "Data arriving?",
+    "632F": "Unexpected: throw it away",
+    "6364": "Pause",
+    "637B": "Ready bit",
+    "6381": "Stop the 'scroll?' prompt",
+    "6578": "Codes jump from 9 to 20 ...",
+    "657C": "... but the table does not",
+    "67EB": "FLAGS bit 5: new key",
+    "6811": "7FFDh bit 4 off ...",
+    "681A": "... and 1FFDh bit 2 on = ROM 2",
+    "6832": "7FFDh bit 4 on ...",
+    "683C": "... and 1FFDh bit 2 off = ROM 1"
+  },
+  "operands": {
+    "0554": "FCBS-38h",
+    "0560": "FCB_ACCESS",
+    "0569": "FCB_ACCESS",
+    "058E": "FCB_DRIVE",
+    "05A4": "FCB_ACCESS",
+    "05CF": "FCB_ACCESS",
+    "05F9": "FCB_ACCESS",
+    "060A": "FCB_SECTOR",
+    "063D": "FCB_ACCESS",
+    "069E": "FCB_ACCESS",
+    "06A9": "FCB_ACCESS",
+    "06BC": "FCB_FLAGS",
+    "06C9": "FCB_ACCESS",
+    "0712": "FCB_ACCESS",
+    "0735": "FCB_EOF+1",
+    "074C": "FCB_ACCESS",
+    "0768": "FCB_ACCESS",
+    "077F": "FCB_ACCESS",
+    "0797": "FCB_FLAGS",
+    "07B6": "FCB_EOF",
+    "07C5": "FCB_HEADER",
+    "07F9": "FCB_FLAGS",
+    "0822": "FCB_EOF",
+    "0835": "FCB_HEADER",
+    "086E": "EOF_MAX-1",
+    "0881": "FCB_EOF+2",
+    "08B5": "FCB_HEADER",
+    "08BB": "FCB_FLAGS",
+    "08D0": "FCB_ACCESS",
+    "0983": "FCB_DRIVE",
+    "0AE3": "FCB_NAME",
+    "0B2D": "FCB_DRIVE",
+    "0B48": "FCB_DRIVE",
+    "0C21": "FCB_DRIVE",
+    "0C8C": "FCB_EX",
+    "0CA0": "FCB_FLAGS",
+    "0CAD": "FCB_FLAGS",
+    "0CCA": "FCB_FLAGS",
+    "0D11": "FCB_FLAGS",
+    "0D35": "FCB_S2",
+    "0F36": "FCB_FLAGS",
+    "0FDF": "FCB_FLAGS",
+    "1039": "FCB_FLAGS",
+    "107D": "FCB_EOF",
+    "1093": "FCB_POS",
+    "109F": "FCB_POS",
+    "10BD": "FCB_FLAGS",
+    "10CE": "FCB_FLAGS",
+    "10D3": "FCB_EOF+2",
+    "1109": "FCB_EOF",
+    "1134": "FCB_POS",
+    "117F": "FCB_BUFFER",
+    "11AC": "FCB_POS",
+    "11B1": "FCB_EOF",
+    "11CD": "FCB_FLAGS",
+    "11DA": "FCB_POS",
+    "11E1": "FCB_BUFFER",
+    "121F": "FCB_POS",
+    "1267": "FCB_FLAGS",
+    "1271": "FCB_BUFFER",
+    "12A8": "FCB_FLAGS",
+    "12BB": "FCB_POS",
+    "12C2": "FCB_BUFFER",
+    "12FE": "FCB_FLAGS",
+    "130A": "FCB_BUFFER",
+    "132B": "FCB_FLAGS",
+    "1339": "FCB_SECTOR",
+    "138D": "FCB_FLAGS",
+    "13AA": "FCB_RECORD",
+    "13BA": "FCB_SECTOR",
+    "13C8": "FCB_FLAGS",
+    "13D3": "FCB_RECORD",
+    "13DD": "FCB_POS",
+    "1498": "FCB_RC",
+    "14A7": "FCB_FLAGS",
+    "14C3": "FCB_EX",
+    "23DA": "KEYS_E-41h",
+    "23E8": "KEYS_SYMBOL-41h",
+    "2409": "KEYS_E_DIGITS-30h",
+    "2422": "KEYS_CONTROL-30h",
+    "243A": "KEYS_CONTROL-30h"
+  },
+  "symbols": {
+    "1FFD": {"name":"PORT_1FFD","kind":"port","desc":"Paging and motor: bit 0 all-RAM mode, bit 2 ROM high bit, bit 3 disc motor"},
+    "2FFD": {"name":"PORT_FDC_STATUS","kind":"port","desc":"uPD765A main status register"},
+    "3FFD": {"name":"PORT_FDC_DATA","kind":"port","desc":"uPD765A data register"},
+    "5B52": {"name":"OLDHL","size":2,"kind":"sysvar","desc":"HL is parked here while ROMs are switched"},
+    "5B54": {"name":"OLDBC","size":2,"kind":"sysvar","desc":"BC is parked here while ROMs are switched"},
+    "5B56": {"name":"OLDAF","size":2,"kind":"sysvar","desc":"AF is parked here while ROMs are switched"},
+    "5B5C": {"name":"BANKM","kind":"sysvar","desc":"Last value sent to port 7FFDh"},
+    "5B67": {"name":"BANK678","kind":"sysvar","desc":"Last value sent to port 1FFDh"},
+    "5C00": {"name":"KSTATE","size":4,"kind":"sysvar","desc":"First set of keyboard state"},
+    "5C04": {"name":"KSTATE_2","size":4,"kind":"sysvar","desc":"Second set of keyboard state"},
+    "5C08": {"name":"LAST_K","kind":"sysvar","desc":"Last key pressed"},
+    "5C09": {"name":"REPDEL","kind":"sysvar","desc":"Delay before a key repeats"},
+    "5C0A": {"name":"REPPER","kind":"sysvar","desc":"Delay between repeats"},
+    "5C3B": {"name":"FLAGS","size":2,"kind":"sysvar","desc":"BASIC flags, with TV_FLAG after it"},
+    "5C51": {"name":"CURCHL","size":2,"kind":"sysvar","desc":"Current channel"},
+    "5C6A": {"name":"FLAGS2","size":2,"kind":"sysvar","desc":"More BASIC flags, with DF_SZ after it"},
+    "5C78": {"name":"FRAMES","size":3,"kind":"sysvar","desc":"Frame counter, 50 a second"},
+    "5C8C": {"name":"SCR_CT","kind":"sysvar","desc":"Lines left before 'scroll?'"},
+    "684E": {"name":"TEST_SECTOR","size":512,"desc":"Self-test: sector buffer"},
+    "6A4E": {"name":"TEST_XDPB","size":26,"desc":"Self-test: XDPB"},
+    "6A68": {"name":"TEST_IDS","size":36,"desc":"Self-test: sector ID table for formatting"},
+    "6A90": {"name":"TEST_DRIVE_B","desc":"Self-test: 'B' if there is a second drive"},
+    "6A91": {"name":"TEST_UNIT","desc":"Self-test: unit being tested"},
+    "7FFD": {"name":"PORT_7FFD","kind":"port","desc":"Paging: bits 0-2 RAM page at C000h, bit 3 screen, bit 4 ROM low bit"},
+    "BFE0": {"name":"BOUNCE_BUFFER","size":32,"desc":"Borrowed for page to page copies. The caller must keep the stack out of the way"},
+    "DB00": {"name":"BOUNCE_SAVE","size":32,"desc":"What was in BOUNCE_BUFFER"},
+    "DB20": {"name":"ALERT_ADDR","size":2,"desc":"The user's ALERT routine, 0 if none"},
+    "DB22": {"name":"REPLY_BUF","size":7,"desc":"Copy of the reply keys for the ALERT routine"},
+    "DB29": {"name":"MSG_BUF","size":119,"desc":"Error message being built"},
+    "DBA0": {"name":"FCBS","size":896,"desc":"File control blocks for file numbers 0-15"},
+    "DF20": {"name":"FCB_TMP1","size":56,"desc":"Temporary FCB for erase, rename, attributes and catalogue"},
+    "DF58": {"name":"FCB_TMP2","size":56,"desc":"Second temporary FCB, for the old name in a rename"},
+    "DF90": {"name":"EOF_MAX","size":3,"desc":"Highest record found by SIZE_FROM_DIR"},
+    "DF93": {"name":"DEF_USER","desc":"Default user number"},
+    "DF94": {"name":"DEF_DRIVE","desc":"Default drive letter"},
+    "DF95": {"name":"MATCH_FLAG","desc":"Set once a directory scan has matched something"},
+    "DF96": {"name":"ATTR_CLEAR","desc":"Attributes to clear"},
+    "DF97": {"name":"ATTR_SET","desc":"Attributes to set"},
+    "DF98": {"name":"CAT_BUFFER","size":2,"desc":"The caller's catalogue buffer"},
+    "DF9A": {"name":"CAT_FILTER","desc":"Bit 0: include system files"},
+    "DF9B": {"name":"CAT_SIZE","desc":"Catalogue buffer size in entries"},
+    "DF9C": {"name":"CAT_COUNT","desc":"Catalogue entries used so far"},
+    "DFA0": {"name":"DIR_CALLBACK","size":2,"desc":"Routine that SCAN_DIR calls for each entry"},
+    "DFA2": {"name":"DIR_ENTRY","size":32,"desc":"Directory entry being looked at"},
+    "DFD0": {"name":"XFER_PAGE","desc":"Page of the memory being read or written"},
+    "DFD1": {"name":"XFER_ADDR","size":2,"desc":"Next address in a read or write"},
+    "DFE0": {"name":"BCBS","size":176,"desc":"16 buffer control blocks"},
+    "E090": {"name":"SECTOR_BUF0","size":512,"desc":"The one sector buffer that always exists"},
+    "E290": {"name":"CACHE_COUNT","desc":"Buffers asked for"},
+    "E291": {"name":"CACHE_FIRST","desc":"First buffer of the cache"},
+    "E292": {"name":"CACHE_USED","size":2,"desc":"List of buffers in use, most recent first"},
+    "E294": {"name":"CACHE_FREE","size":2,"desc":"List of free buffers"},
+    "E2A0": {"name":"DRIVE_TABLE","size":32,"desc":"XDPB address for each drive A: to P:, 0 if it does not exist"},
+    "E2A2": {"name":"DRIVE_TABLE_B","size":2,"desc":"Drive table entry for B:"},
+    "E2B8": {"name":"DRIVE_TABLE_M","size":2,"desc":"Drive table entry for M:"},
+    "E2C0": {"name":"XDPB_A","size":48,"desc":"XDPB for drive A:"},
+    "E2F0": {"name":"CHKV_A","size":16,"desc":"Directory checksums for A:"},
+    "E300": {"name":"ALV_A","size":45,"desc":"Allocation bitmap for A:"},
+    "E32D": {"name":"XDPB_B","size":48,"desc":"XDPB for drive B:"},
+    "E35D": {"name":"CHKV_B","size":16,"desc":"Directory checksums for B:"},
+    "E36D": {"name":"ALV_B","size":45,"desc":"Allocation bitmap for B:"},
+    "E39A": {"name":"XDPB_M","size":48,"desc":"XDPB for drive M:"},
+    "E3CA": {"name":"ALV_M","size":32,"desc":"Allocation bitmap for M:"},
+    "E3EA": {"name":"UNIT0_DRIVE","desc":"Which logical drive's disc is in unit 0"},
+    "E3EB": {"name":"CHANGE_DISK","size":2,"desc":"The user's CHANGE DISK routine"},
+    "E3ED": {"name":"DRIVER_ROUTINE","size":2,"desc":"Driver routine about to be called"},
+    "E3EF": {"name":"RAMDISC_SPEC_RAM","size":10,"desc":"Disc specification for M:"},
+    "E400": {"name":"FDC_PARAMS","size":15,"desc":"Parameter block for a disc operation: page, buffer address, byte count, command length, command"},
+    "E40F": {"name":"BOOT_SPEC","size":10,"desc":"Disc specification read from the boot sector"},
+    "E419": {"name":"ENCODE_ADDR","size":2,"desc":"The user's ENCODE routine (copy protection), 0 if none"},
+    "E420": {"name":"UNIT_STATE","size":8,"desc":"Two bytes for each unit: flags (bits 0-1 sides, 2-3 track spacing, 6 head position known), then cylinder"},
+    "E428": {"name":"MOTOR_ON_TIME","desc":"Motor spin-up time, in 100 ms"},
+    "E429": {"name":"MOTOR_OFF_TIME","desc":"Motor-off count. Documented as 100 ms units, really 40 ms"},
+    "E42A": {"name":"WRITE_OFF_TIME","desc":"Write-off time, in 10 us"},
+    "E42B": {"name":"HEAD_SETTLE","desc":"Head settle time, in ms"},
+    "E42C": {"name":"STEP_RATE","desc":"Step rate, in ms"},
+    "E42D": {"name":"RETRY_COUNT","desc":"How many times to try"},
+    "E430": {"name":"FDC_RESULT","size":8,"desc":"Result of the last FDC command: byte count, ST0, ST1, ST2, C, H, R, N"},
+    "E600": {"name":"MOTOR_TIMER","desc":"Counts down to switching the motor off. 0 = not counting"}
+  },
+  "inlineCalls": {
+    "0028": { "space": "ROM 3", "rom": "plus3-41-3", "prefix": "R3_" },
+    "3E00": { "space": "ROM 0", "rom": "plus3-41-0", "prefix": "R0_" }
+  },
+  "structs": {
+    "FCB": {
+      "title": "File control block",
+      "size": "38h",
+      "equates": true,
+      "desc": "One for each of the 16 file numbers, from FCBS (DBA0h) up, plus two temporary ones. The first 32 bytes are a copy of a CP/M directory entry.",
+      "fields": {
+        "00": {"name":"USER","desc":"User number. 22h marks a whole drive opened with DOS OPEN DRIVE"},
+        "01": {"name":"NAME","size":8,"desc":"Filename, space padded"},
+        "09": {"name":"TYPE","size":3,"desc":"File type. Bit 7 of each letter: read-only, system, archive"},
+        "0C": {"name":"EX","desc":"Extent number, 0-31"},
+        "0D": {"name":"S1","desc":"Unused (always 0)"},
+        "0E": {"name":"S2","desc":"Extent number, high part: one unit is 512K"},
+        "0F": {"name":"RC","desc":"Records in the last 16K of this extent, 0-128"},
+        "10": {"name":"ALLOC","size":16,"desc":"Block numbers: 16 bytes, or 8 words on discs with over 256 blocks"},
+        "20": {"name":"ACCESS","desc":"Bit 0 read, bit 1 write, bit 2 shared, bit 7 open"},
+        "21": {"name":"DRIVE","desc":"Drive letter"},
+        "22": {"name":"FLAGS","desc":"Bit 0 directory entry changed, 1 entry is new, 2 extent does not exist, 3 holding a sector, 4 sector changed, 5 record ready, 6 has a header"},
+        "23": {"name":"EOF","size":3,"desc":"File length in bytes"},
+        "26": {"name":"POS","size":3,"desc":"File pointer"},
+        "29": {"name":"RECORD","size":2,"desc":"Record number the buffer address belongs to"},
+        "2B": {"name":"SECTOR","size":2,"desc":"Sector currently held"},
+        "2D": {"name":"BUFFER","size":2,"desc":"Address of the current record in the cache"},
+        "2F": {"name":"BUFPAGE","desc":"And its page"},
+        "30": {"name":"HEADER","size":8,"desc":"The 8 header bytes shared with the caller (DOS REF HEAD)"}
+      }
+    },
+    "XDPB": {
+      "title": "Extended disc parameter block",
+      "size": "30h",
+      "equates": true,
+      "desc": "Describes the disc in a drive. The first 27 bytes are public; the rest is private to +3DOS.",
+      "fields": {
+        "00": {"name":"SPT","size":2,"desc":"128-byte records per track"},
+        "02": {"name":"BSH","desc":"Block shift: block size = 128 << BSH"},
+        "03": {"name":"BLM","desc":"Block mask: records per block - 1"},
+        "04": {"name":"EXM","desc":"Extent mask: 16K extents per directory entry - 1"},
+        "05": {"name":"DSM","size":2,"desc":"Last block number"},
+        "07": {"name":"DRM","size":2,"desc":"Last directory entry number"},
+        "09": {"name":"AL0","desc":"Directory blocks, one bit each from bit 7"},
+        "0A": {"name":"AL1","desc":"More directory blocks"},
+        "0B": {"name":"CKS","size":2,"desc":"Directory records to checksum. Bit 15 = permanent disc"},
+        "0D": {"name":"OFF","size":2,"desc":"Reserved tracks"},
+        "0F": {"name":"PSH","desc":"Sector shift: sector size = 128 << PSH"},
+        "10": {"name":"PHM","desc":"Sector mask: records per sector - 1"},
+        "11": {"name":"SIDED","desc":"Bits 0-1: 0 single sided, 1 alternating sides, 2 successive sides. Bit 7: 80 tracks"},
+        "12": {"name":"TRACKS","desc":"Tracks per side"},
+        "13": {"name":"SECTORS","desc":"Sectors per track"},
+        "14": {"name":"FIRST","desc":"First sector number: 1, 41h or C1h"},
+        "15": {"name":"SECSIZE","size":2,"desc":"Sector size in bytes"},
+        "17": {"name":"GAPRW","desc":"Gap length for reading and writing"},
+        "18": {"name":"GAPFMT","desc":"Gap length for formatting"},
+        "19": {"name":"MODE","desc":"Command flags: bit 6 MFM, bit 5 skip deleted data"},
+        "1A": {"name":"FREEZE","desc":"Non-zero stops the format being detected again"},
+        "1B": {"name":"FLAGS","desc":"Bit 0 logged in, 1 being logged in, 2 floppy drive, 3 RAM disc"},
+        "1C": {"name":"LETTER","desc":"Drive letter"},
+        "1D": {"name":"UNIT","desc":"FDC unit number"},
+        "1E": {"name":"LASTUSED","size":3,"desc":"FRAMES when the drive was last used"},
+        "21": {"name":"OPENFILES","desc":"Number of files open"},
+        "22": {"name":"FREEDIR","size":2,"desc":"Unused directory entries"},
+        "24": {"name":"LASTDIR","size":2,"desc":"Highest directory entry in use"},
+        "26": {"name":"CHKV","size":2,"desc":"Address of the directory checksums"},
+        "28": {"name":"ALV","size":2,"desc":"Address of the allocation bitmap"},
+        "2A": {"name":"LOGIN","size":2,"desc":"Driver routine: log in"},
+        "2C": {"name":"READ","size":2,"desc":"Driver routine: read a sector"},
+        "2E": {"name":"WRITE","size":2,"desc":"Driver routine: write a sector"}
+      }
+    },
+    "BCB": {
+      "title": "Buffer control block",
+      "size": "0Bh",
+      "equates": true,
+      "desc": "Describes one 512-byte sector buffer. There are 16, from BCBS (DFE0h) up, linked into an in-use list and a free list.",
+      "fields": {
+        "00": {"name":"LINK","size":2,"desc":"Next block in the list, 0 at the end"},
+        "02": {"name":"FLAGS","desc":"Bit 0: changed since it was read"},
+        "03": {"name":"OWNER","size":2,"desc":"FCB that changed it, or 1 for the directory"},
+        "05": {"name":"DRIVE","desc":"Drive letter"},
+        "06": {"name":"SECTOR","size":2,"desc":"Sector number"},
+        "08": {"name":"ADDRESS","size":2,"desc":"Buffer address"},
+        "0A": {"name":"PAGE","desc":"Buffer page"}
+      }
+    },
+    "SPEC": {
+      "title": "Disc specification",
+      "size": "0Ah",
+      "desc": "The first 10 bytes of a +3 or PCW disc. The four built-in ones are at SPEC_PLUS3 (1C58h).",
+      "fields": {
+        "00": {"name":"TYPE","desc":"0 +3/PCW single sided, 1 CPC system, 2 CPC data, 3 PCW double sided"},
+        "01": {"name":"SIDED","desc":"As XDPB_SIDED"},
+        "02": {"name":"TRACKS","desc":"Tracks per side"},
+        "03": {"name":"SECTORS","desc":"Sectors per track"},
+        "04": {"name":"SECSIZE","desc":"Sector size code: 2 = 512 bytes"},
+        "05": {"name":"OFF","desc":"Reserved tracks"},
+        "06": {"name":"BSH","desc":"Block shift"},
+        "07": {"name":"DIRBLOCKS","desc":"Directory blocks. 0 = work it out"},
+        "08": {"name":"GAPRW","desc":"Gap length for reading and writing"},
+        "09": {"name":"GAPFMT","desc":"Gap length for formatting"}
+      }
+    },
+    "HEADER": {
+      "title": "+3DOS file header",
+      "size": "80h",
+      "desc": "The optional first 128 bytes of a file.",
+      "fields": {
+        "00": {"name":"SIGNATURE","size":8,"desc":"'PLUS3DOS'"},
+        "08": {"name":"SOFTEOF","desc":"1Ah"},
+        "09": {"name":"ISSUE","desc":"1"},
+        "0A": {"name":"VERSION","desc":"0. Anything higher is treated as no header"},
+        "0B": {"name":"LENGTH","size":4,"desc":"File length including the header"},
+        "0F": {"name":"DATA","size":8,"desc":"For BASIC: type, length, start line or load address, program length"},
+        "17": {"name":"RESERVED","size":104,"desc":"Zero"},
+        "7F": {"name":"CHECKSUM","desc":"Sum of the bytes before it, mod 256"}
+      }
+    }
+  },
+  "errors": {
+    "0": "Drive not ready",
+    "1": "Disc is write-protected",
+    "2": "Seek fail",
+    "3": "CRC data error",
+    "4": "No data",
+    "5": "Missing address mark",
+    "6": "Unrecognised disc format",
+    "7": "Unknown disc error",
+    "8": "Disc changed while in use",
+    "9": "Unsuitable media for drive",
+    "20": "Bad filename",
+    "21": "Bad parameter",
+    "22": "Drive not found",
+    "23": "File not found",
+    "24": "File already exists",
+    "25": "End of file",
+    "26": "Disc full",
+    "27": "Directory full",
+    "28": "Read-only file",
+    "29": "File number not open, or open with the wrong access",
+    "30": "Access denied, file in use elsewhere",
+    "31": "Cannot rename between drives",
+    "32": "Extent missing",
+    "33": "Uncached (internal software error)",
+    "34": "File too big (8 MB limit)",
+    "35": "Disc not bootable",
+    "36": "Drive in use (files open)"
+  },
+  "bugSources": {
+    "collier": {
+      "title": "Ian Collier, The canonical list of +3 oddities (1994, ROM v4.0)",
+      "url": "https://www.cs.ox.ac.uk/people/ian.collier/Spectrum/+3_oddities.txt"
+    },
+    "farrow": {
+      "title": "Paul Farrow, Spectrum 128 ROM 0 disassembly",
+      "url": "http://www.matthew-wilson.net/spectrum/rom/128_ROM0.html"
+    },
+    "lancaster": {
+      "title": "Garry Lancaster, +3 ROM v4.0 disassembly",
+      "url": "https://github.com/Toysoft/spectnetide/tree/master/VsIntegration/Spect.Net.VsPackage/Docs"
+    },
+    "plus3e": {
+      "title": "+3e ROMs: bugs fixed",
+      "url": "https://worldofspectrum.org/zxplus3e/fixes.html"
+    },
+    "plus3enew": {
+      "title": "+3e ROMs: change log",
+      "url": "https://worldofspectrum.org/zxplus3e/whatsnew.html"
+    },
+    "secarica": {
+      "title": "secarica.ro, changes in +3 ROM v4.1",
+      "url": "https://secarica.ro/en/zx-zone/plus3-rom"
+    },
+    "skoolkit": {
+      "title": "SkoolKit, 48K ROM bugs",
+      "url": "https://skoolkit.ca/disassemblies/rom/reference/bugs.html"
+    },
+    "nonowt": {
+      "title": "Nonowt eZine, Bugs in the ROM (names the finders)",
+      "url": "http://www.nonowt.com/magfold/articfol/bugs_in.html"
+    },
+    "harston": {
+      "title": "J.G. Harston, 48K ROM bugs and which ROMs fix them",
+      "url": "https://mdfs.net/Docs/Comp/Spectrum/ROMs/Compare.htm"
+    },
+    "bsrom": {
+      "title": "BSROM 140, changes to the 48K ROM",
+      "url": "https://z00m.speccy.cz/files/BSROM140-en.txt"
+    },
+    "iff2": {
+      "title": "Z80 IFF2 bug",
+      "url": "https://github.com/redcode/Z80/wiki/IFF2-Bug"
+    },
+    "source48": {
+      "title": "Commented 48K ROM disassembly, ZXSpectrumVault copy",
+      "url": "https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%2048K/Spectrum48.asm"
+    },
+    "vault": {
+      "title": "Spectrum +3 ROM bug list (Ian Collier's, revised 2017)",
+      "url": "https://github.com/ZXSpectrumVault/rom-disassemblies/blob/master/Spectrum%20128K%20%2B3/Spectrum%2B3_V4-0_ROM_BugList.txt"
+    }
+  },
+  "bugs": [
+    {
+      "id": "close-ignores-error",
+      "severity": "high",
+      "title": "DOS CLOSE reports success when the directory cannot be written",
+      "at": [
+        "0D0E"
+      ],
+      "problem": "WRITE_EXTENT puts the new directory entry in the cache and writes the disc, but never looks at the result. It ends in SCF, so any failure turns into success.",
+      "effect": "If the directory sector goes bad or the disc is pulled out at that moment, the program is told the file is safe when its directory entry never reached the disc.",
+      "evidence": "Failing writes to the directory sector only: DOS CLOSE returned carry set, and the file was missing from the disc and the catalogue. With the patch it returned error 3, and closing again once the fault cleared saved the file.",
+      "fix": "Call FLUSH_DRIVE and return if it fails, leaving the entry marked as changed so that the close can be tried again.",
+      "patch": [
+        {
+          "addr": "0D0E",
+          "bytes": "C3 0A 0C"
+        },
+        {
+          "addr": "0C0A",
+          "bytes": "DC 19 17 D0 21 22 00 09 CB 86 37 C9"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "fcb-clear-overrun",
+      "severity": "high",
+      "title": "Opening a file moves the next open file to user 0",
+      "at": [
+        "0542"
+      ],
+      "problem": "The routine that clears an FCB uses LDIR with BC = 56, one too many. The 57th byte is the user number of the following FCB.",
+      "effect": "Open file 1 in user 5, then open file 0. File 1 is now in user 0, so its next extent is written under the wrong user and the file loses everything after the first 16K.",
+      "evidence": "A file in user 5 wrote its second extent to user 0. With the patch both extents stayed in user 5.",
+      "fix": "Clear 55 bytes (37h) instead of 56.",
+      "patch": [
+        {
+          "addr": "0543",
+          "bytes": "37"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "published",
+        "by": "the +3e project",
+        "text": "Fixed in the +3e, and marked in Garry Lancaster's disassembly.",
+        "sources": [
+          "plus3e",
+          "lancaster"
+        ]
+      }
+    },
+    {
+      "id": "readonly-open",
+      "severity": "high",
+      "title": "Read-only files can be opened for writing",
+      "at": [
+        "06D1"
+      ],
+      "problem": "OPEN_ENTRY calls CHECK_READ_ONLY with HL = FCB + 20h, but the routine wants the start of the FCB. It tests bit 7 of FCB_RECORD, which is always 0 here.",
+      "effect": "The protection set by DOS SET ATTRIBUTES stops a file being erased or renamed, but not overwritten.",
+      "evidence": "A protected file opened with access mode 3 and its contents were changed. With the patch, DOS OPEN returned error 28, while opening it for reading still worked.",
+      "fix": "Pass the start of the FCB.",
+      "patch": [
+        {
+          "addr": "06D1",
+          "bytes": "CD 02 0C"
+        },
+        {
+          "addr": "0C02",
+          "bytes": "E5 60 69 CD BE 0E E1 C9"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "setaccess-readonly",
+      "severity": "medium",
+      "title": "DOS SET ACCESS says \"read-only\" depending on the file position",
+      "at": [
+        "08E3"
+      ],
+      "problem": "The same mistake as in DOS OPEN, but by now FCB_RECORD holds the current record number, and its bit 7 is set whenever the file pointer is in the upper 16K of a 32K stretch.",
+      "effect": "Changing a file from read to read-write fails with error 28 at some positions and works at others. Files that really are read-only are not noticed.",
+      "evidence": "It failed at positions 16584 and 20000, and worked at 0, 1000 and 33068. With the patch it worked everywhere, and refused a protected file.",
+      "fix": "As for DOS OPEN. The two share a patch.",
+      "patch": [
+        {
+          "addr": "08E3",
+          "bytes": "CD 02 0C"
+        },
+        {
+          "addr": "0C02",
+          "bytes": "E5 60 69 CD BE 0E E1 C9"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "stale-length",
+      "severity": "medium",
+      "title": "Headerless files can report the length of an earlier file",
+      "at": [
+        "085C"
+      ],
+      "problem": "SIZE_FROM_DIR means to clear all three bytes of EOF_MAX, but the store is one byte out: it clears bytes 1 and 2, then byte 2 again. The low byte keeps its value from last time.",
+      "effect": "A headerless file under 32K gets the length of an earlier headerless file if the leftover byte is bigger. Programs read rubbish past the real end, or append in the wrong place.",
+      "evidence": "A 640-byte file opened after a 25600-byte one gave a length of 25600. With the patch it gave 640.",
+      "fix": "Store at DF90h rather than DF91h.",
+      "patch": [
+        {
+          "addr": "085D",
+          "bytes": "90"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "published",
+        "by": "the +3e project",
+        "text": "Version 1.37 of the +3e fixed wrong sizes for files opened without a header, caused by a variable that was not set. The change log gives no address, but it describes this fault.",
+        "sources": [
+          "plus3enew"
+        ]
+      }
+    },
+    {
+      "id": "mapb-crash",
+      "severity": "high",
+      "title": "DOS MAP B can make the next use of A: jump to address 0",
+      "at": [
+        "1958"
+      ],
+      "problem": "Giving B: its own unit clears the CHANGE DISK routine, but UNIT0_DRIVE may still say that the disc in unit 0 belongs to B:. The next access to A: then asks for a disc change through a null pointer.",
+      "effect": "Crash. It needs a two-drive machine: map B: to unit 0, use it, map it to unit 1, then use A:.",
+      "evidence": "Following those steps, the program counter reached 0000h. With the patch A: worked.",
+      "fix": "Set UNIT0_DRIVE to 'A' when B: moves to unit 1.",
+      "patch": [
+        {
+          "addr": "1951",
+          "bytes": "CD 24 15"
+        },
+        {
+          "addr": "1524",
+          "bytes": "3E 41 32 EA E3 21 00 00 C9"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "recalibrate-success",
+      "severity": "high",
+      "title": "A failed recalibrate counts as success, so the wrong track is used",
+      "at": [
+        "1FAF"
+      ],
+      "problem": "When recalibrating fails, SEEK_TRIES nudges the head to the innermost track before trying again. The RET Z that follows is meant to catch \"drive not ready\", but a nudge that works also returns Z, with carry set.",
+      "effect": "The caller believes the head is on the track it asked for, when it is on the last one. Reads and writes are saved by the sector IDs. DD FORMAT has no such check and formats the wrong track.",
+      "evidence": "With recalibration made to fail twice, formatting track 5 formatted cylinder 39 and reported success. With the patch it recovered and formatted cylinder 5.",
+      "fix": "Force NZ and carry clear after the nudge so that the loop goes round again.",
+      "patch": [
+        {
+          "addr": "1FA9",
+          "bytes": "C4 6A 10"
+        },
+        {
+          "addr": "106A",
+          "bytes": "CD D7 1F AF 3C C9"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "full-then-flush",
+      "severity": "high",
+      "title": "Data lost when a full disc is flushed, then space is freed",
+      "at": [
+        "103D"
+      ],
+      "problem": "A new extent reserves a directory slot before its first block is allocated. If the disc is full, a flush gives the slot back but does not mark the extent as missing. Later writes assume the slot still exists.",
+      "effect": "A program that fills a disc, calls DOS FLUSH, erases something and carries on will find its writes succeed, but DOS CLOSE fails with error 32 for ever. Everything in that extent is lost.",
+      "evidence": "Reproduced on M:. The last 1K was lost and the file could only be abandoned. With the patch the close worked and all 49K was there. Without the flush, the original ROM is fine too.",
+      "fix": "Set the 'does not exist' flag as well.",
+      "patch": [
+        {
+          "addr": "1038",
+          "bytes": "C3 17 15"
+        },
+        {
+          "addr": "1517",
+          "bytes": "E5 21 22 00 09 CB 8E CB D6 E1 C3 40 10"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "set1346-open-files",
+      "severity": "high",
+      "title": "DOS SET 1346 loses unsaved data in open files",
+      "at": [
+        "1535"
+      ],
+      "problem": "The cache is flushed and rebuilt, but open files keep pointing into the old buffers.",
+      "effect": "The next write to such a file goes into memory that is no longer a buffer, and DOS CLOSE fails with error 33. Reads can return whatever now lives there. The manual warns only about files on M:.",
+      "evidence": "Writing, moving the cache, writing again: DOS CLOSE gave error 33 and nothing was saved. Reading after the move returned the bytes that had been put in the old buffer.",
+      "fix": "Release the sector of every open FCB before rebuilding. Until then, close all files before calling it.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "erase-unflushed",
+      "severity": "medium",
+      "title": "Erasing with wildcards forgets its work if it meets a protected file",
+      "at": [
+        "09B4"
+      ],
+      "problem": "The scan stops with error 28 at the first read-only match and returns without writing the entries it has already erased. They sit in the cache until it is dropped.",
+      "effect": "Files before the protected one disappear from the catalogue, then come back seconds later. Their blocks were free in between, so anything written then can overwrite them.",
+      "evidence": "Erasing A* with a protected A2: A1 vanished, then reappeared once the drive had been idle for 5 seconds. It had never been removed from the disc.",
+      "fix": "Write the drive out before returning the error.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "bak-of-bak",
+      "severity": "high",
+      "title": "Opening X.BAK with \"make a backup\" deletes it",
+      "at": [
+        "0671"
+      ],
+      "problem": "Open action 3 erases the existing .BAK, then renames the file to .BAK. When the file is itself a .BAK, the first step erases it and the second cannot find it.",
+      "effect": "The file is gone, and the call fails with error 23.",
+      "evidence": "Opening TEST.BAK with open action 3 left the directory empty.",
+      "fix": "Refuse open action 3 for files of type BAK.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "bak-readonly",
+      "severity": "medium",
+      "title": "A backup that cannot be made still erases the old one",
+      "at": [
+        "066E"
+      ],
+      "problem": "The old .BAK is erased before anything checks that the main file can be renamed.",
+      "effect": "If the file is read-only the call fails with error 28, but the previous backup has already gone.",
+      "evidence": "A protected F.TXT with an F.BAK: error 28, and F.BAK was missing afterwards.",
+      "fix": "Check the read-only attribute first.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "duplicate-extent",
+      "severity": "medium",
+      "title": "A directory read error can lead to two entries for one extent",
+      "at": [
+        "0CA0"
+      ],
+      "problem": "Any failure to load an extent sets the \"does not exist\" flag, including a disc error. If the program tries the write again, a new entry is created although one is already on the disc.",
+      "effect": "Two directory entries for the same 16K, with different blocks. Which one is read later depends on their order.",
+      "evidence": "One failed directory read, then a second attempt at the write, left entries 1 and 2 both claiming extent 1.",
+      "fix": "Set the flag only for error 25.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "selftest-one-sector",
+      "severity": "medium",
+      "title": "The built-in disc test checks one sector out of nine",
+      "at": [
+        "6261"
+      ],
+      "problem": "VERIFY_TRACK loops over sectors 8 to 0, but LD E,0 wipes out the sector number before each read.",
+      "effect": "The factory test reads the first sector of each track nine times. Faults in the other eight go unnoticed.",
+      "evidence": "With sectors 2 to 9 corrupted the original passed, and the controller only ever read sector 1. With the patch it failed, as it should.",
+      "fix": "Remove the LD E,0. These bytes are at 26F3h in the ROM file.",
+      "patch": [
+        {
+          "addr": "6261",
+          "bytes": "00 00"
+        }
+      ],
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "zero-sectors-hang",
+      "severity": "high",
+      "title": "A corrupt disc specification can hang the machine",
+      "at": [
+        "19EE"
+      ],
+      "problem": "The specification in the boot sector is accepted on its type byte alone. If it says 0 sectors per track, the division in SECTOR_TO_TRACK subtracts zero for ever.",
+      "effect": "Cataloguing a damaged or malicious disc locks up the computer.",
+      "evidence": "A boot sector starting 00 00 28 00 02 01 left the program going round 19EEh-19F1h.",
+      "fix": "Reject specifications with 0 sectors per track.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "opendrive-login",
+      "severity": "medium",
+      "title": "DOS OPEN DRIVE uses the previous disc's size",
+      "at": [
+        "071A"
+      ],
+      "problem": "It looks up the XDPB without identifying the disc first, so the length comes from whatever was there before.",
+      "effect": "Straight after start-up the drive appears to be 0 bytes long and reads fail with error 25. After swapping discs, the length belongs to the old one.",
+      "evidence": "Length 0 before the first access to A:, and 183808 after it.",
+      "fix": "Call LOGIN_DRIVE instead of GET_XDPB. Until then, call DOS FREE SPACE first.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "motor-race",
+      "severity": "low",
+      "title": "The motor can be left running after a ROM switch",
+      "at": [
+        "3E10",
+        "3E2F",
+        "3F44"
+      ],
+      "problem": "All three routines read BANK678 before disabling interrupts. If the motor-off countdown expires in that gap, the interrupt clears the motor bit and the routine then writes the old value back.",
+      "effect": "The motor turns back on with no countdown running, and stays on until the next disc operation. The gap is only a few instructions long.",
+      "evidence": "Placing an interrupt in each of the three gaps left the motor bit set and the timer at 0.",
+      "fix": "Move the DI above the read.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "ld-a-r-race",
+      "severity": "low",
+      "title": "Interrupts can be left off by the LD A,R test",
+      "at": [
+        "0219",
+        "0260",
+        "18B4",
+        "18D9",
+        "2175"
+      ],
+      "problem": "LD A,R copies the interrupt state to the parity flag, but on NMOS Z80s it reads \"off\" if an interrupt arrives during that very instruction. The code then skips its EI.",
+      "effect": "Rarely, interrupts stay disabled until something else turns them on. For BASIC that is almost at once, as the ROM switch ends in EI. A machine-code program could notice.",
+      "evidence": "Modelled in the emulator for 0219h, 0260h, 18B4h and 2175h. It has not been observed on hardware.",
+      "fix": "Read the state twice, as Zilog's application note recommends.",
+      "tested": true,
+      "prior": {
+        "status": "partly",
+        "by": "others, for the Z80",
+        "text": "The fault in the Z80 itself is well known. We found no report of its effect on these routines.",
+        "sources": [
+          "iff2"
+        ]
+      }
+    },
+    {
+      "id": "motor-units",
+      "severity": "low",
+      "title": "The motor-off time is 40 ms per unit, not 100 ms",
+      "at": [
+        "007B"
+      ],
+      "problem": "The countdown runs on even frames, 25 times a second. The manual gives the unit as 100 ms.",
+      "effect": "The default of 50 turns the motor off after about 2 seconds instead of 5.",
+      "evidence": "Measured 99 frames (1.98 s) from a setting of 50.",
+      "fix": "Multiply the value you want by 2.5.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "exclusive-read",
+      "severity": "low",
+      "title": "Exclusive reading is not exclusive",
+      "at": [
+        "0579"
+      ],
+      "problem": "The sharing check runs in one direction only. A file already open for exclusive reading can be opened again for shared reading.",
+      "effect": "Opened exclusive then shared, both succeed. Shared then exclusive correctly gives error 30.",
+      "evidence": "Mode 1 then mode 5 worked; mode 5 then mode 1 gave error 30.",
+      "fix": "Test the access mode of the FCB that is already open as well.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "user-prefix",
+      "severity": "low",
+      "title": "User numbers over 15 are quietly ignored",
+      "at": [
+        "0B1C"
+      ],
+      "problem": "PARSE_USER fails in the same way for \"no digits\" and \"number too big\", and its caller treats both as \"no user number given\".",
+      "effect": "\"99A:FOO\" opens FOO in the default user instead of giving an error.",
+      "evidence": "\"99A:FOO\" opened the file in user 0. \"16:FOO\" does give error 20, because the drive letter is missing.",
+      "fix": "Return error 20 when the number is over 15.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "date-stamps",
+      "severity": "low",
+      "title": "Date stamps are never cleared",
+      "at": [
+        "1051"
+      ],
+      "problem": "FIND_DATE_STAMP steps to the fourth entry of the group from DIR_ENTRY. Only one entry was ever copied there, so it searches unrelated memory.",
+      "effect": "On discs with CP/M Plus date stamps, new files inherit the stamps of whatever used the slot before. The manual says they are zeroed. If that memory happened to hold 21h in the right place, 10 bytes of workspace would be cleared.",
+      "evidence": "Stamp bytes set to 77h were still 77h after a file was created over them.",
+      "fix": "Search the cached sector instead of the copy.",
+      "tested": true,
+      "prior": {
+        "status": "published",
+        "by": "Garry Lancaster",
+        "text": "Marked in Garry Lancaster's disassembly.",
+        "sources": [
+          "lancaster"
+        ]
+      }
+    },
+    {
+      "id": "rename-attributes",
+      "severity": "low",
+      "title": "Renaming a file clears its attributes",
+      "at": [
+        "0A09"
+      ],
+      "problem": "CB_RENAME copies 11 plain bytes over the name, and the attributes live in bit 7 of those bytes.",
+      "effect": "System and archive files become ordinary ones when renamed.",
+      "evidence": "A file marked system and archive had neither attribute after a rename.",
+      "fix": "Keep bit 7 of each byte.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "catalog-count",
+      "severity": "low",
+      "title": "DOS CATALOG counts one more than the manual says",
+      "at": [
+        "0A21"
+      ],
+      "problem": "The count starts at 1 for the preloaded entry 0.",
+      "effect": "An empty disc returns B = 1. The manual says B runs from 0 to n. Programs already allow for this, so it is best left alone.",
+      "evidence": "An empty disc returned B = 1.",
+      "fix": "Correct the manual.",
+      "tested": true,
+      "prior": {
+        "status": "none"
+      }
+    },
+    {
+      "id": "forces-ei",
+      "severity": "low",
+      "title": "DD L READ and DD L WRITE always enable interrupts",
+      "at": [
+        "21F7"
+      ],
+      "problem": "The transfer code disables interrupts, then finishes with a plain EI whatever the caller had. Other routines take care to restore the state.",
+      "effect": "A program running with interrupts off finds them on after any disc access.",
+      "evidence": "Found by reading the code.",
+      "fix": "Save and restore the state, as SET_1FFD does.",
+      "tested": false,
+      "prior": {
+        "status": "none"
+      }
+    }
+  ]
+}

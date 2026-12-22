@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+/* Colours come from the Spectrum's eight inks, softened enough to read for an hour. */
+:root {
+  color-scheme: light;
+  --paper: #ffffff; --chrome: #dfe1e4; --chrome-2: #eceef0; --ink: #16181b; --dim: #5b6168; --line: #c3c7cc;
+  --hit: #fff3b8; --row: #f3f5f7; --sel: #d6e2ff;
+  --blue: #1a3fcf; --red: #c4161c; --magenta: #a0169f; --green: #0b7a2f; --cyan: #04747f; --yellow: #7d5c00;
+  --m-grey: #8d939a; --m-blue: #2347e0; --m-cyan: #12a3b4; --m-green: #17a045; --m-yellow: #e0b000; --m-magenta: #c22bc0; --m-red: #d9363a;
+  --map-bg: #c9cdd2; --bug-bg: #fbe4e4;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --head: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif;
+  --code: "Cascadia Mono", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #000000; --chrome: #24272b; --chrome-2: #17191c; --ink: #d7d9dc; --dim: #979da5; --line: #3a3f45;
+  --hit: #4a3f00; --row: #121417; --sel: #17306e;
+  --blue: #8fa9ff; --red: #ff7b7b; --magenta: #f08cf0; --green: #6fd68c; --cyan: #5fd3df; --yellow: #e6c65a;
+  --m-grey: #8a9097; --m-blue: #4f6fff; --m-cyan: #1fb9ca; --m-green: #22b552; --m-yellow: #e8bd1a; --m-magenta: #d84fd6; --m-red: #ee4b4f;
+  --map-bg: #33373c; --bug-bg: #3a1113;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.5 var(--ui); color: var(--ink); background: var(--chrome); display: grid; overflow: hidden;
+  grid: "top top top" auto "side main info" minmax(0, 1fr) / 312px minmax(0, 1fr) 340px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+a { color: var(--blue); }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* top bar */
+#top { grid-area: top; display: flex; align-items: center; gap: 16px; padding: 8px 14px; }
+#top h1 { font: 600 19px/1.2 var(--head); white-space: nowrap; }
+#where { flex: 1; min-width: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#where b { color: var(--ink); font: 600 13px var(--code); }
+#tools { display: flex; gap: 6px; }
+#roms { display: flex; align-items: center; gap: 2px; color: var(--dim); }
+#roms:empty { display: none; }
+#roms span { margin-right: 5px; }
+#roms a { min-width: 28px; padding: 3px 8px; text-align: center; text-decoration: none; color: var(--ink); font: 600 14px/1.4 var(--head); border-bottom: 3px solid transparent; }
+#roms a:hover { background: var(--chrome-2); }
+#roms a[aria-current] { border-bottom-color: var(--ink); }
+.btn { border: 1px solid var(--line); background: var(--chrome-2); padding: 4px 10px; border-radius: 3px; white-space: nowrap; }
+.btn:hover { border-color: var(--dim); }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#menu { display: none; }
+
+/* sidebar */
+#side { grid-area: side; display: flex; flex-direction: column; min-height: 0; padding: 0 0 0 14px; }
+#map { display: block; width: 288px; height: 144px; background: var(--map-bg); cursor: crosshair; }
+#mapnote { height: 21px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+#q { width: 288px; margin: 8px 0; padding: 7px 10px; border: 1px solid var(--dim); border-radius: 3px; background: var(--paper); }
+#tabs { display: flex; gap: 2px; width: 288px; }
+#tabs button { flex: auto; border: 0; background: none; padding: 5px 4px; color: var(--dim); border-bottom: 3px solid transparent; }
+#tabs button:hover { color: var(--ink); }
+#tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+#list { flex: 1; overflow: auto; min-height: 0; padding: 6px 8px 20px 0; border-top: 1px solid var(--line); }
+#list h3 { font: 600 14px/1.3 var(--head); padding: 12px 6px 4px 0; display: flex; gap: 8px; align-items: baseline; }
+#list h3 i { flex: none; width: 10px; height: 10px; background: var(--c); }
+.item { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 0 6px; width: 100%; text-align: left; text-decoration: none; color: inherit; border: 0; background: none; padding: 3px 6px; }
+.item:hover { background: var(--chrome-2); }
+.item.on { background: var(--sel); }
+.item code { font: 12px/1.6 var(--code); color: var(--dim); }
+.item .n { font: 12px/1.6 var(--code); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .t { grid-column: 2; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+.item .n + .t { margin-bottom: 2px; }
+.item.bug { grid-template-columns: 62px minmax(0, 1fr); }
+.item.bug .t { color: var(--ink); font-size: 13px; }
+.sev { font-size: 12px; line-height: 1.5; }
+.sev.high { color: var(--red); font-weight: 600; } .sev.medium { color: var(--yellow); } .sev.low { color: var(--dim); }
+.empty { padding: 14px 6px; color: var(--dim); }
+
+/* listing */
+#main { grid-area: main; background: var(--paper); overflow: auto; min-height: 0; position: relative; padding: 0 0 60vh; font: 13px/20px var(--code); overflow-anchor: none; }
+.blk { content-visibility: auto; padding: 0 20px; }
+.sec { font: 600 25px/1.2 var(--head); padding: 40px 0 4px 0; display: flex; gap: 12px; align-items: baseline; }
+.sec i { width: 16px; height: 16px; background: var(--c); flex: none; }
+.prose { font: 14px/1.5 var(--ui); max-width: 74ch; }
+.secdesc { color: var(--dim); }
+.hd { padding: 26px 0 6px; }
+.hd h3 { font: 600 17px/1.3 var(--head); }
+.hd .nm { font: 600 13px/20px var(--code); color: var(--ink); text-decoration: none; }
+.hd .nm:hover { text-decoration: underline; }
+.hd .cnt { font: 12.5px var(--ui); color: var(--dim); background: none; border: 0; padding: 0; margin-left: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.hd p { margin-top: 4px; }
+.io { display: grid; grid-template-columns: 52px minmax(0, 1fr); margin-top: 6px; font: 13.5px/1.5 var(--ui); max-width: 78ch; }
+.io dt { color: var(--dim); }
+.row { display: grid; grid-template-columns: 48px var(--bytes, 92px) minmax(230px, 270px) minmax(0, 1fr); min-height: 20px; margin: 0 -20px; padding: 0 20px; }
+.row:hover { background: var(--row); }
+.row > a.ad { color: var(--dim); text-decoration: none; }
+.row > a.ad:hover { text-decoration: underline; }
+.row .by { color: var(--dim); opacity: .75; white-space: pre; }
+.row .op { white-space: pre-wrap; overflow-wrap: anywhere; }
+.row.data { grid-template-columns: 48px minmax(0, 1fr); }
+.row.data .by { display: none; }
+.row.data .op:has(.glyph) { line-height: 26px; }
+.row.data.dc { grid-template-columns: 48px minmax(230px, calc(270px + var(--bytes, 92px))) minmax(0, 1fr); }
+.glyph { display: inline-block; vertical-align: top; width: 24px; height: 24px; margin: 1px 12px 1px 0; fill: var(--ink); background: var(--chrome-2); }
+.row .cm { font: 13px/20px var(--ui); color: var(--dim); padding-left: 12px; }
+.lab { margin-left: calc(48px + var(--bytes, 92px)); font-weight: 600; padding-top: 6px; }
+.nobytes { --bytes: 0px; } .nobytes .by { visibility: hidden; width: 0; overflow: hidden; }
+.nocomments .cm { display: none; }
+.row.here { background: var(--hit); }
+.row.bugged { background: var(--bug-bg); }
+.row.bugged.here { background: var(--hit); }
+.flag { display: block; width: fit-content; margin: 8px 0 2px; padding: 3px 9px; border: 1px solid var(--red); background: var(--bug-bg); color: var(--red); font: 13px/1.4 var(--ui); text-align: left; text-decoration: none; }
+.flag:hover { text-decoration: underline; }
+.r { text-decoration: none; color: var(--blue); } .r:hover { text-decoration: underline; }
+.r.ram { color: var(--magenta); } .r.port { color: var(--red); } .r.field { color: var(--cyan); } .r.data { color: var(--green); }
+.str { color: var(--green); } .ext, .r.ext { color: var(--yellow); } .calc { color: var(--magenta); }
+.row .cm.auto { font-style: italic; }
+
+/* details */
+#info { grid-area: info; overflow: auto; overflow-anchor: none; min-height: 0; padding: 4px 16px 40px; }
+#info h2 { font: 600 20px/1.25 var(--head); margin-top: 8px; overflow-wrap: anywhere; }
+#info h2.mono { font: 600 16px/1.4 var(--code); }
+#info h3 { font: 600 14px/1.3 var(--head); margin: 18px 0 4px; }
+#info p { margin-top: 8px; }
+#info ul { list-style: none; }
+#info li { padding: 2px 0; line-height: 1.4; }
+#info li a { font: 12.5px var(--code); }
+#info li span { color: var(--dim); }
+#info li.src, #info li.src a { font: 13px/1.4 var(--ui); }
+#info .sub { color: var(--dim); margin-top: 2px; }
+#info table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 13px; }
+#info td { vertical-align: top; padding: 4px 8px 4px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+#info td:first-child, #info td.c { font: 12.5px/1.45 var(--code); white-space: nowrap; }
+#info tr.on td { background: var(--hit); }
+#info pre { font: 12.5px/1.6 var(--code); background: var(--chrome-2); border: 1px solid var(--line); padding: 8px 10px; margin: 6px 0 0; white-space: pre-wrap; }
+kbd { font: 12px var(--code); border: 1px solid var(--line); background: var(--chrome-2); padding: 1px 5px; border-radius: 3px; }
+#close { display: none; float: right; }
+
+#tip { position: fixed; z-index: 9; max-width: 420px; background: var(--ink); color: var(--paper); padding: 7px 11px; font: 13px/1.45 var(--ui); pointer-events: none; display: none; }
+#tip b { font: 600 12.5px var(--code); } #tip pre { font: 12px/1.5 var(--code); margin: 5px 0 0; opacity: .85; white-space: pre-wrap; }
+#drop { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: color-mix(in srgb, var(--paper) 88%, transparent); font: 600 24px var(--head); }
+body.dragging #drop { display: grid; }
+#msg { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 8px 16px; z-index: 21; max-width: 90vw; display: none; }
+
+@media (max-width: 1240px) {
+  body { grid: "top top" auto "side main" minmax(0, 1fr) / 312px minmax(0, 1fr); }
+  body.info { grid: "top top" auto "side main" minmax(0, 1fr) "side info" 40% / 312px minmax(0, 1fr); }
+  #info { display: none; padding: 8px 20px 24px; }
+  body.info #info { display: block; } #close { display: block; }
+}
+@media (max-width: 860px) {
+  body { grid: "top" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
+  body.info { grid: "top" auto "main" minmax(0, 1fr) "info" 45% / minmax(0, 1fr); }
+  #menu { display: block; } #where, #roms span { display: none; } #roms a { min-width: 0; padding: 3px 7px; } #top { justify-content: space-between; gap: 8px; } #top h1 { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #side { position: fixed; left: 0; top: 48px; bottom: 0; width: 312px; background: var(--chrome); z-index: 6; display: none; }
+  body.side #side { display: flex; }
+  .blk { padding: 0 12px; } .row { margin: 0 -12px; padding: 0 12px; grid-template-columns: 44px minmax(0, 1fr); --bytes: 0px; }
+  .row.data.dc { grid-template-columns: 44px minmax(0, 1fr); } .row .by { display: none; } .row .cm { grid-column: 2; padding: 0 0 4px 14px; } .lab { margin-left: 44px; }
+  #tools .opt { display: none; }
+}
+@media print { #top, #side, #info { display: none; } body { display: block; overflow: visible; height: auto; } #main { overflow: visible; } .blk { content-visibility: visible; } }
+</style>
+</head>
+<body>
+<header id="top">
+  <button class="btn" id="menu" aria-controls="side">Contents</button>
+  <h1 id="title"></h1>
+  <nav id="roms" aria-label="ROMs in this set"></nav>
+  <div id="where" aria-live="off"></div>
+  <div id="tools">
+    <button class="btn opt" id="tbytes" aria-pressed="true">Bytes</button>
+    <button class="btn opt" id="tcomm" aria-pressed="true">Comments</button>
+    <button class="btn" id="theme">Dark</button>
+    <button class="btn" id="about">About</button>
+  </div>
+</header>
+<nav id="side" aria-label="Contents">
+  <canvas id="map" width="576" height="288" role="img" aria-label="Map of the ROM. The lists below offer the same navigation by keyboard."></canvas>
+  <div id="mapnote"></div>
+  <input id="q" type="search" placeholder="Find a name, address or comment  ( / )" aria-label="Find a name, address or comment" autocomplete="off" spellcheck="false">
+  <div id="tabs" role="tablist"></div>
+  <div id="list" role="tabpanel" aria-label="Contents list"></div>
+</nav>
+<main id="main" tabindex="-1" aria-label="Disassembly"></main>
+<aside id="info" aria-label="Details"></aside>
+<div id="tip" role="tooltip"></div>
+<div id="drop">Drop an annotation file (.json) to load it</div>
+<div id="msg" role="status"></div>
+
+<script id="meta" type="application/json">/*{META}*/</script>
+<script id="ext" type="application/json">/*{EXT}*/</script>
+<script id="rom" type="text/plain">/*{ROM}*/</script>
+<script>
+const Z = (() => {
+/*{LISTING_JS}*/
+return { buildListing, hex, num };
+})();
+</script>
+<script>
+'use strict';
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hex = Z.hex, H = (s) => parseInt(s, 16);
+const rom = Uint8Array.from(atob($('#rom').textContent), (c) => c.charCodeAt(0));
+const EXT = JSON.parse($('#ext').textContent); // names in, and callers from, the other ROMs of the set
+const main = $('#main'), list = $('#list'), info = $('#info'), q = $('#q'), tip = $('#tip');
+let meta, L, blocks, owners, bugById, tab = 'code', here = null, current = null;
+const store = { get: (k) => { try { return localStorage.getItem('romview.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('romview.' + k, v); } catch {} } };
+
+// ---------------------------------------------------------------- helpers
+const rowText = (r) => r.toks.map((t) => t.s).join('');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// ports have keys of their own, as 1FFDh is also an address in the ROM
+const link = (addr, text, cls = '') => `<a class="r ${cls}" href="#${cls === 'port' ? 'port-' : ''}${hex(addr)}">${esc(text)}</a>`;
+const symKey = (s) => (s.kind === 'port' ? 'port-' : '') + hex(s.addr);
+const portAt = (a) => L.symbols.find((s) => s.kind === 'port' && s.addr === a);
+// names and addresses mentioned in prose become links
+const farLink = (rom, addr, text) => `<a class="r ext" href="${rom}.html#${addr}">${esc(text)}</a>`;
+const romShort = (id) => meta.romSet?.find((o) => o.id === id)?.short ?? id;
+let farByName; // 'ROM 3' -> name -> [rom, address]
+const prose = (s) => esc(s).replace(/\b(ROM [0-3])('s | routine )([A-Z][A-Z0-9_]{2,})\b|\b([A-Z][A-Z0-9_]{2,})\b|\b([0-9A-F]{4})h\b/g, (m, far, mid, fn, n, a) => {
+  if (far) { const t = farByName[far]?.[fn]; return t ? far + mid + farLink(t[0], t[1], fn) : m; }
+  if (n) { const v = L.byName.get(n); return v === undefined ? m : link(v, n, portAt(v)?.name === n ? 'port' : L.names.has(v) ? '' : 'ram'); }
+  return L.at.has(H(a)) ? link(H(a), m) : m;
+});
+const ownerOf = (addr) => {
+  const off = L.toOff(addr); if (off === null) return null;
+  let lo = 0, hi = owners.length - 1, best = null;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (owners[m].off <= off) { best = owners[m]; lo = m + 1; } else hi = m - 1; }
+  return best;
+};
+const symbolAt = (a) => L.symbols.find((s) => s.addr === a) ?? L.symbols.filter((s) => a >= s.addr && a < s.addr + s.size).sort((x, y) => x.size - y.size)[0];
+const titleAt = (a) => { const r = L.at.get(a); return r?.routine?.title ?? r?.region?.title ?? ''; };
+
+// ---------------------------------------------------------------- listing
+function rowHtml(r) {
+  const toks = r.toks.map((t) => {
+    if (t.kind === 'field') return `<a class="r field" href="#struct-${t.struct}.${esc(t.s.replace(/^[^_]*_/, '').replace(/\+.*/, ''))}">${esc(t.s)}</a>`;
+    if (t.ref !== undefined) return link(t.ref, t.s, { ram: 'ram', port: 'port', data: 'data' }[t.kind] ?? '');
+    if (t.kind === 'str') return `<span class="str">${esc(t.s)}</span>`;
+    if (t.kind === 'ext') return t.far ? `<a class="r ext" href="${t.far}" data-tip="${esc(t.title)}">${esc(t.s)}</a>` : `<span class="ext" title="${esc(t.title)}">${esc(t.s)}</span>`;
+    if (t.kind === 'calc') return `<span class="calc">${esc(t.s)}</span>`;
+    return esc(t.s);
+  }).join('');
+  const bytes = r.kind === 'data' ? '' : [...rom.subarray(r.off, r.off + r.len)].map((b) => hex(b, 2)).join(' ');
+  const flags = (r.bugs ?? []).map((id) => `<a class="flag" href="#bug-${id}">Bug: ${esc(bugById[id].title)}</a>`).join('');
+  const lab = r.label && !(r.routine && !r.routine.api) && !(r.region?.title) ? `<div class="lab">${esc(r.label)}</div>` : '';
+  const glyph = r.show === 'glyphs' ? `<svg class="glyph" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="${[...rom.subarray(r.off, r.off + 8)].map((b, y) => [0, 1, 2, 3, 4, 5, 6, 7].map((x) => (b >> (7 - x) & 1 ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('')}"/></svg>` : '';
+  const cls = ['row', r.kind === 'data' ? 'data' : '', r.kind === 'data' && r.comment ? 'dc' : '', r.bugs ? 'bugged' : ''].join(' ');
+  return `${flags}${lab}<div class="${cls}" id="a${hex(r.addr)}"><a class="ad" href="#${hex(r.addr)}">${hex(r.addr)}</a><span class="by">${bytes}</span><span class="op">${glyph}${toks}</span>${r.comment ? `<span class="cm">${prose(r.comment)}</span>` : r.auto ? `<span class="cm auto">${esc(r.auto)}</span>` : ''}</div>`;
+}
+function headHtml(r) {
+  const h = r.routine && !r.routine.api ? r.routine : r.region?.title ? r.region : null;
+  if (!h) return '';
+  const refs = (L.xrefs.get(r.addr)?.length ?? 0) + (EXT.callers[hex(r.addr)]?.length ?? 0);
+  const io = (k, t) => (h[k] ?? []).map((p, i) => `<dt>${i ? '' : t}</dt><dd>${prose(p)}</dd>`).join('');
+  return `<div class="hd"><h3>${esc(h.title)}</h3>${r.label ? `<a class="nm" href="#${hex(r.addr)}">${esc(r.label)}</a>` : ''}`
+    + (refs ? `<button class="cnt" data-info="${hex(r.addr)}">${plural(refs, 'reference')}</button>` : '')
+    + (h.desc ?? []).map((p) => `<p class="prose">${prose(p)}</p>`).join('')
+    + (h.in || h.out ? `<dl class="io">${io('in', 'Entry')}${io('out', 'Exit')}</dl>` : '') + '</div>';
+}
+function renderListing() {
+  blocks = [];
+  for (const r of L.rows) {
+    if (!blocks.length || r.section || (r.routine && !r.routine.api) || r.region?.title) blocks.push([]);
+    blocks.at(-1).push(r);
+  }
+  main.innerHTML = blocks.map((b) => {
+    const r = b[0], s = r.section;
+    const sec = s ? `<h2 class="sec" style="--c:var(--m-${s.colour ?? 'grey'})"><i></i>${esc(s.title)}</h2>${s.desc ? `<p class="prose secdesc">${prose(s.desc)}</p>` : ''}` : '';
+    const h = r.routine ?? r.region;
+    const est = b.length * 20 + (s ? 110 : 0) + (h ? 80 + 24 * ((h.desc?.length ?? 0) * 2 + (h.in?.length ?? 0) + (h.out?.length ?? 0)) : 0);
+    return `<section class="blk" data-a="${hex(r.addr)}" style="contain-intrinsic-size:auto ${est}px">${sec}${headHtml(r)}${b.map(rowHtml).join('')}</section>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------- sidebar
+const TABS = { code: 'Code', memory: 'Memory', reference: 'Reference', bugs: 'Bugs' };
+const item = (addr, name, title, on) => `<a class="item${on ? ' on' : ''}" href="#${addr}" data-k="${addr}"><code>${addr.replace('port-', '')}</code><span class="n">${esc(name)}</span>${title ? `<span class="t">${esc(title)}</span>` : ''}</a>`;
+const views = {
+  code() {
+    let out = '';
+    for (const r of L.rows) {
+      if (r.section) out += `<h3 style="--c:var(--m-${r.section.colour ?? 'grey'})"><i></i>${esc(r.section.title)}</h3>`;
+      if (r.routine) out += item(hex(r.addr), r.label, r.routine.api ? r.routine.title.replace(/^[^:]*: /, '').replace(/^./, (c) => c.toUpperCase()) : r.routine.title);
+      else if (r.region?.title && r.region.type !== 'fill') out += item(hex(r.addr), r.label ?? 'data', r.region.title);
+    }
+    return out;
+  },
+  memory() {
+    const groups = [['Ports', (s) => s.kind === 'port'], ['System variables', (s) => s.kind === 'sysvar'],
+      ['Workspace', (s) => !s.kind && !s.desc.startsWith('Self-test')], ['Self-test workspace', (s) => s.desc.startsWith('Self-test')]];
+    return groups.map(([t, f]) => { const g = L.symbols.filter(f); return g.length ? `<h3>${t}</h3>` + g.map((s) => item(symKey(s), s.name, s.desc)).join('') : ''; }).join('');
+  },
+  reference() {
+    const codes = Object.keys(meta.errors ?? {}).length ? Object.entries(meta.errors) : Object.entries(meta.errorNames ?? {}).map(([k, e]) => [k, e.text]);
+    const structs = Object.entries(meta.structs ?? {});
+    return (structs.length ? '<h3>Structures</h3>' : '') + structs.map(([k, s]) => `<a class="item" href="#struct-${k}" data-k="struct-${k}"><code>${k.length > 5 ? '' : k}</code><span class="t">${esc(s.title)}</span></a>`).join('')
+      + (codes.length ? '<h3>Error codes</h3>' : '') + codes.map(([n, t]) => `<div class="item" style="cursor:default"><code>${n}</code><span class="t">${esc(t)}</span></div>`).join('');
+  },
+  bugs() {
+    return ['high', 'medium', 'low'].map((sev) => {
+      const b = (meta.bugs ?? []).filter((x) => x.severity === sev);
+      return b.length ? `<h3>${{ high: 'Loses data, crashes or hangs', medium: 'Wrong result', low: 'Minor' }[sev]}</h3>` + b.map((x) => `<a class="item" href="#bug-${x.id}" data-k="bug-${x.id}"><code>${x.at[0]}</code><span class="t" style="color:var(--ink)">${esc(x.title)}</span>${x.prior?.status === 'none' ? '<span class="t">No earlier report found</span>' : ''}</a>`).join('') : '';
+    }).join('');
+  },
+};
+function showTab(t) {
+  tab = t; q.value = '';
+  $('#tabs').innerHTML = Object.entries(TABS).map(([k, n]) => `<button role="tab" id="tab-${k}" aria-selected="${k === t}" data-tab="${k}">${n}${k === 'bugs' ? ` ${(meta.bugs ?? []).length}` : ''}</button>`).join('');
+  list.innerHTML = views[t](); list.scrollTop = 0; markItem(); drawMap();
+}
+function markItem(scroll = true) {
+  const key = location.hash.startsWith('#bug-') || location.hash.startsWith('#struct-') ? location.hash.slice(1).split('.')[0] : null;
+  const codeKey = tab === 'code' && current ? hex(current.addr) : /^#[0-9A-F]{4}$/.test(location.hash) ? location.hash.slice(1) : key;
+  for (const e of $$('.item.on', list)) e.classList.remove('on');
+  const e = $(`[data-k="${tab === 'code' || !key ? codeKey : key}"]`, list);
+  if (!e) return;
+  e.classList.add('on');
+  if (scroll && !list.matches(':hover')) e.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------------------------------------------------------------- search
+let index;
+function buildIndex() {
+  index = [];
+  const add = (key, name, text, w) => index.push({ key, name, text, lc: (name + ' ' + text).toLowerCase(), nl: name.toLowerCase(), w });
+  for (const r of L.rows) {
+    const h = r.routine ?? r.region;
+    if (r.label) add(hex(r.addr), r.label, h?.title ?? '', r.routine ? 3 : 2);
+    if (r.section) add(hex(r.addr), r.section.title, 'Section', 2);
+    if (h?.desc) add(hex(r.addr), r.label ?? '', h.desc.join(' '), 1);
+    if (r.comment && !r.routine?.api) add(hex(r.addr), rowText(r), r.comment, 0);
+    else if (r.kind === 'data' && r.type !== 'fill' && /"/.test(rowText(r))) add(hex(r.addr), ownerOf(r.addr)?.label ?? 'data', rowText(r), 0);
+  }
+  for (const s of L.symbols) add(symKey(s), s.name, s.desc, 3);
+  for (const [k, s] of Object.entries(meta.structs ?? {})) for (const f of L.fields[k]) add(`struct-${k}.${f.name}`, `${k}_${f.name}`, f.desc, 2);
+  for (const b of meta.bugs ?? []) add('bug-' + b.id, 'Bug', b.title, 2);
+  for (const [id, names] of Object.entries(EXT.names)) for (const [a, [n, t]] of Object.entries(names)) if (t) index.push({ key: id + a, href: `${id}.html#${a}`, tag: romShort(id), name: n, text: t, lc: (n + ' ' + t).toLowerCase(), nl: n.toLowerCase(), w: 1 });
+}
+function search(s) {
+  s = s.trim().toLowerCase();
+  if (!s) return showTab(tab);
+  const words = s.split(/\s+/), res = [];
+  const m = s.match(/^\$?([0-9a-f]{1,4})h?$/);
+  for (const e of index) {
+    if (!words.every((w) => e.lc.includes(w))) continue;
+    res.push([e.w * 10 + (e.nl === s ? 100 : e.nl.startsWith(s) ? 40 : e.nl.includes(s) ? 20 : 0), e]);
+  }
+  res.sort((a, b) => b[0] - a[0]);
+  const seen = new Set(), top = res.map((r) => r[1]).filter((e) => !seen.has(e.key + e.name) && seen.add(e.key + e.name));
+  let out = '';
+  if (m) { const a = H(m[1]), t = nearest(a) ?? symbolAt(a)?.addr; if (t !== undefined && t !== null) out += item(hex(t), 'Go to ' + hex(t), titleAt(t) || (L.at.has(t) ? ownerOf(t)?.title : symbolAt(t)?.desc)); }
+  out += top.slice(0, 200).map((e) => { const h = /^(port-)?[0-9A-F]{4}$/.test(e.key); return `<a class="item" href="${e.href ?? '#' + e.key}" data-k="${e.key}"><code>${e.tag ?? (h ? e.key.replace('port-', '') : '')}</code><span class="n">${esc(e.name)}</span><span class="t">${esc(e.text.slice(0, 140))}</span></a>`; }).join('');
+  for (const b of $$('#tabs button')) b.setAttribute('aria-selected', 'false');
+  list.innerHTML = out ? (top.length > 200 ? `<div class="empty">Showing 200 of ${top.length}. Add a word to narrow it down.</div>` : '') + out
+    : `<div class="empty">Nothing matches “${esc(s)}”. Try part of a name, a word from a comment, or an address such as 0D0E.</div>`;
+  list.scrollTop = 0;
+}
+const nearest = (a) => { if (L.at.has(a)) return a; for (let i = 1; i < 64; i++) if (L.at.has(a - i)) return a - i; const o = ownerOf(a); return o ? o.addr : null; };
+
+// ---------------------------------------------------------------- details panel
+const refLine = (addr, extra = '') => { const o = ownerOf(addr), r = L.at.get(addr); return `<li>${link(addr, hex(addr))} <a class="r" href="#${hex(addr)}">${esc(o?.label ?? '')}</a>${extra ? ` <span>${extra}</span>` : ''}</li>`; };
+const KIND = { call: 'Called from', jump: 'Jumped to from', address: 'Address used in', read: 'Read by', write: 'Written by', data: 'Listed in' };
+const refsHtml = (addr) => {
+  const x = L.xrefs.get(addr) ?? [];
+  const far = EXT.callers[hex(addr)] ?? [];
+  return (far.length ? `<h3>Called from other ROMs</h3><ul>${far.map(([id, a, n]) => `<li>${farLink(id, a, `${romShort(id)} ${a}`)} ${farLink(id, a, n)}</li>`).join('')}</ul>` : '') + Object.entries(KIND).map(([k, t]) => { const g = x.filter((r) => r.type === k); return g.length ? `<h3>${t}</h3><ul>${g.map((r) => refLine(r.from)).join('')}</ul>` : ''; }).join('');
+};
+const bugLinks = (ids) => ids.length ? `<h3>${ids.length > 1 ? 'Bugs' : 'Bug'} here</h3>` + ids.map((id) => `<a class="flag" href="#bug-${id}">${esc(bugById[id].title)}</a>`).join('') : '';
+function codeInfo(o) {
+  const h = o.r.routine ?? o.r.region ?? {};
+  const body = L.rows.slice(o.i, owners[o.n + 1]?.i ?? L.rows.length);
+  const uses = new Map(), ports = new Map(), calls = new Map(), far = new Map();
+  for (const r of body) for (const t of r.toks) {
+    if (t.far) far.set(t.far, t);
+    if (t.ref === undefined || (t.ref >= o.addr && ownerOf(t.ref) === o)) continue;
+    (t.kind === 'port' ? ports : t.kind === 'ram' ? uses : calls).set(t.ref, t.s.replace(/[+-].*/, ''));
+  }
+  const li = (m) => '<ul>' + [...m].map(([a, n]) => `<li>${link(a, L.names.get(a)?.name ?? symbolAt(a)?.name ?? n, L.names.has(a) ? '' : 'ram')} <span>${esc(titleAt(a) || symbolAt(a)?.desc || '')}</span></li>`).join('') + '</ul>';
+  const portLi = '<ul>' + [...ports].map(([a, n]) => `<li>${link(a, n, 'port')} <span>${esc(portAt(a)?.desc ?? '')}</span></li>`).join('') + '</ul>';
+  const end = body.at(-1), size = end.off + end.len - o.off, bugs = [...new Set(body.flatMap((r) => r.bugs ?? []))];
+  return `<h2>${esc(h.title ?? o.label)}</h2><p class="sub">${o.r.label ? `<b>${esc(o.r.label)}</b><br>` : ''}${hex(o.addr)}h, ${plural(size, 'byte')}${o.addr !== o.off ? `, stored at ${hex(o.off)}h in the ROM` : ''}</p>`
+    + (h.impl ? `<p>${esc(titleAt(H(h.impl)))}</p><p>The code is at ${link(H(h.impl), L.names.get(H(h.impl)).name)}.</p>` : '')
+    + bugLinks(bugs) + refsHtml(o.addr)
+    + (calls.size ? `<h3>Uses</h3>${li(calls)}` : '') + (far.size ? `<h3>Uses in other ROMs</h3><ul>${[...far].map(([h, t]) => `<li><a class="r ext" href="${h}">${esc(t.s)}</a> <span>${esc(t.title.replace(/^[^:]*: ?/, ''))}</span></li>`).join('')}</ul>` : '')
+    + (uses.size ? `<h3>Memory</h3>${li(uses)}` : '') + (ports.size ? `<h3>Ports</h3>${portLi}` : '')
+    + (!L.xrefs.get(o.addr) && !EXT.callers[hex(o.addr)] && !h.api && o.r.kind === 'code' ? '<p class="sub">Nothing in this ROM refers to it directly.</p>' : '');
+}
+function symInfo(s) {
+  return `<h2 class="mono">${esc(s.name)}</h2><p class="sub">${s.kind === 'port' ? 'Port ' : ''}${hex(s.addr)}h${s.kind === 'port' ? '' : `, ${plural(s.size, 'byte')}`}</p><p>${prose(s.desc)}</p>` + (refsHtml(s.addr) || '<p class="sub">Not referred to directly.</p>');
+}
+function structInfo(k, field) {
+  const s = meta.structs[k];
+  return `<h2>${esc(s.title)}</h2><p class="sub">${esc(k)}, ${s.size} bytes</p><p>${prose(s.desc)}</p><table>`
+    + L.fields[k].map((f) => `<tr class="${f.name === field ? 'on' : ''}"><td>${hex(f.off, 2)}</td><td><b class="c" style="font:600 12.5px var(--code)">${f.name}</b><br>${prose(f.desc)}</td></tr>`).join('') + '</table>';
+}
+function bugInfo(b) {
+  const sec = (t, x) => x ? `<h3>${t}</h3><p style="margin-top:0">${prose(x)}</p>` : '';
+  const patch = b.patch ? '<h3>Tested patch</h3><pre>' + b.patch.map((p) => `${p.addr}: ${p.bytes}`).join('\n') + '</pre><p class="sub">The last byte of the ROM is a checksum, so adjust it too.</p>' : '';
+  return `<h2>${esc(b.title)}</h2><p class="sub"><span class="sev ${b.severity}">${{ high: 'High', medium: 'Medium', low: 'Low' }[b.severity]}</span> severity, at ${b.at.map((a) => link(H(a), a + 'h')).join(', ')} in ${link(ownerOf(H(b.at[0])).addr, ownerOf(H(b.at[0])).label)}</p>`
+    + sec('What goes wrong', b.problem) + sec('Effect', b.effect) + sec(b.tested ? 'Seen in emulation' : 'Evidence', b.evidence) + sec('Fix', b.fix) + patch
+    + priorHtml(b.prior);
+}
+// who reported the bug before these notes
+const srcList = (ids) => '<ul>' + ids.map((id) => meta.bugSources?.[id]).filter(Boolean).map((s) => `<li class="src">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(s.title)}</a>` : esc(s.title)}</li>`).join('') + '</ul>';
+function priorHtml(p) {
+  if (!p) return '';
+  if (p.status === 'none') return '<h3>Earlier reports</h3><p style="margin-top:0">None found in the lists we checked, which are under About. Somebody may still have known of it.</p>';
+  return `<h3>${p.status === 'partly' ? 'Partly known before' : 'Earlier reports'}</h3><p style="margin-top:0">${prose(p.text)}</p>` + srcList(p.sources ?? []);
+}
+function aboutInfo() {
+  const r = meta.rom, code = L.rows.filter((x) => x.kind === 'code').length;
+  return `<h2>${esc(r.title)}</h2><p class="sub">${esc(r.file)}, ${r.size} bytes</p>` + (r.desc ?? []).map((p) => `<p>${prose(p)}</p>`).join('')
+    + `<p>${code} instructions, ${Object.values(meta.routines).filter((x) => !x.api).length} routines, <a href="#" data-tab="bugs">${plural((meta.bugs ?? []).length, 'bug')}</a>.</p>`
+    + (meta.romSet ? `<h3>The set</h3><ul>${meta.romSet.map((o) => `<li>${o.id + '.json' === r.meta ? `<b>${esc(o.short)}</b>` : `<a href="${o.id}.html">${esc(o.short)}</a>`} <span>${esc(o.name)}</span></li>`).join('')}</ul>` : '')
+    + `<h3>Keys</h3><table><tr><td><kbd>/</kbd></td><td>Find</td></tr><tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>Next and previous routine</td></tr><tr><td><kbd>b</kbd></td><td>Next bug</td></tr><tr><td><kbd>Alt</kbd> <kbd>←</kbd></td><td>Back to where you were</td></tr></table>`
+    + (meta.bugSources ? `<h3>Where we looked for earlier reports</h3><p style="margin-top:0">${(() => { const n = (s) => meta.bugs.filter((b) => b.prior?.status === s).length; return `Of the ${plural(meta.bugs.length, 'bug')} here, ${n('published')} had been published${n('partly') ? `, ${n('partly')} ${n('partly') === 1 ? 'was' : 'were'} partly known,` : ''} and we found no earlier report of ${n('none')}. We checked these in December 2026, but not newsgroups, magazines or the +3e source.`; })()}</p>${srcList(Object.keys(meta.bugSources))}` : '')
+    + `<h3>Editing the notes</h3><p style="margin-top:0">Everything here comes from <b>${esc(r.meta)}</b>. Edit it, then drop it on this page to see the result, or rebuild the page with:</p><pre>node tools/build.mjs ${esc(r.meta)}</pre><p><button class="btn" id="load">Load an annotation file</button></p>`
+    + `<h3>Checksums</h3><p class="sub" style="overflow-wrap:anywhere;margin-top:0">MD5 ${r.md5}<br>SHA-256 ${r.sha256}</p>`;
+}
+function setInfo(html, open = true) {
+  info.innerHTML = '<button class="btn" id="close">Close</button>' + html;
+  if (open) document.body.classList.add('info');
+  info.scrollTop = 0;
+}
+
+// ---------------------------------------------------------------- navigation
+function goRow(addr, mark = true) {
+  const a = nearest(addr), r = a !== null && L.at.get(a), e = r && $('#a' + hex(a));
+  if (!e) return false;
+  $$('.row.here').forEach((x) => x.classList.remove('here'));
+  const blk = e.closest('.blk'), first = blk.dataset.a === hex(a);
+  // off-screen blocks have estimated heights, so aim again until it holds still
+  const aim = () => { const y = (first ? blk : e).getBoundingClientRect().top - main.getBoundingClientRect().top; main.scrollTop += y - (first ? 0 : main.clientHeight * .3); };
+  aim();
+  let n = 8; const settle = () => { const y = main.scrollTop; aim(); if (Math.abs(main.scrollTop - y) > 1 && --n) requestAnimationFrame(settle); else track(); };
+  requestAnimationFrame(settle);
+  if (mark) e.classList.add('here');
+  here = a;
+  return true;
+}
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1)); tip.style.display = 'none';
+  document.body.classList.remove('side');
+  let m;
+  if ((m = h.match(/^bug-(.+)$/)) && bugById[m[1]]) { if (tab !== 'bugs' && !q.value) showTab('bugs'); setInfo(bugInfo(bugById[m[1]])); goRow(H(bugById[m[1]].at[0])); }
+  else if ((m = h.match(/^struct-(\w+?)(?:\.(\w+))?$/)) && meta.structs[m[1]]) { setInfo(structInfo(m[1], m[2])); $('tr.on', info)?.scrollIntoView({ block: 'center' }); }
+  else if ((m = h.match(/^port-([0-9A-F]{4})$/)) && portAt(H(m[1]))) setInfo(symInfo(portAt(H(m[1]))));
+  else if (/^[0-9A-F]{4}$/i.test(h)) {
+    const a = H(h);
+    if (L.toOff(a) !== null) { goRow(a); const o = ownerOf(here); if (o) setInfo(codeInfo(o), document.body.classList.contains('info')); }
+    else { const s = symbolAt(a); if (s) setInfo(symInfo(s)); }
+  } else { setInfo(aboutInfo(), false); track(); }
+  markItem();
+}
+function track() {
+  const box = main.getBoundingClientRect();
+  const e = document.elementsFromPoint(box.left + 60, box.top + 60).find((x) => x.closest?.('.blk'))?.closest('.blk');
+  if (!e) return;
+  const o = ownerOf(H(e.dataset.a));
+  if (o && o !== current) { current = o; $('#where').innerHTML = `<b>${esc(o.r.label ?? hex(o.addr))}</b> ${esc(o.title)}`; if (tab === 'code' && !q.value) markItem(); }
+  drawMap();
+}
+let ticking = false;
+main.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; track(); }); } }, { passive: true });
+const step = (d) => { const c = current ? current.n : -1; const heads = owners.filter((o) => !o.r.routine?.api); let i = heads.findIndex((o) => o.n >= c); if (heads[i]?.n === c || d < 0) i += d; const o = heads[Math.max(0, Math.min(heads.length - 1, i))]; location.hash = hex(o.addr); };
+
+// ---------------------------------------------------------------- ROM map: one 9x9 cell for each 32 bytes,
+// like a screen of attributes. Solid = code, chequered = data, blank = unused, notched = bug.
+const map = $('#map'), W = 32, CELL = 18;
+let cells;
+function buildMap() {
+  cells = Array.from({ length: Math.ceil(rom.length / W) }, () => ({ code: 0, data: 0, group: null, bug: false }));
+  let group = 'grey';
+  for (const r of L.rows) {
+    if (r.section) group = r.section.colour ?? 'grey';
+    for (let o = r.off; o < r.off + r.len; o++) { const c = cells[o >> 5]; if (r.type !== 'fill') { c[r.kind === 'data' ? 'data' : 'code']++; c.group ??= group; } }
+    if (r.bugs) cells[r.off >> 5].bug = true;
+  }
+}
+function drawMap(hover) {
+  if (!cells) return;
+  const g = map.getContext('2d'), css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
+  const bg = col('--map-bg'), paper = col('--paper'), ink = col('--ink'), pal = {};
+  g.fillStyle = bg; g.fillRect(0, 0, map.width, map.height);
+  cells.forEach((c, i) => {
+    const x = (i % 32) * CELL, y = (i >> 5) * CELL;
+    if (!c.group) return;
+    g.fillStyle = pal[c.group] ??= col('--m-' + c.group);
+    if (c.data > c.code) for (let j = 0; j < 9; j++) { for (let k = j % 2; k < 9; k += 2) g.fillRect(x + k * 2, y + j * 2, 2, 2); }
+    else g.fillRect(x, y, CELL, CELL);
+    if (c.bug) { g.fillStyle = paper; g.fillRect(x + 4, y + 4, 10, 10); g.fillStyle = ink; g.fillRect(x + 6, y + 6, 6, 6); }
+  });
+  const o = hover ?? current;
+  if (o) {
+    const from = o.off >> 5, to = ((owners[o.n + 1]?.off ?? rom.length) - 1) >> 5;
+    for (const [w, c] of [[6, paper], [2, ink]]) {
+      g.strokeStyle = c; g.lineWidth = w; g.beginPath();
+      for (let i = from; i <= to;) { const end = Math.min(to, i | 31); g.rect((i % 32) * CELL, (i >> 5) * CELL, (end - i + 1) * CELL, CELL); i = end + 1; }
+      g.stroke();
+    }
+  }
+}
+const mapOff = (e) => { const b = map.getBoundingClientRect(); return Math.min(rom.length - 1, Math.max(0, (Math.floor((e.clientY - b.top) / 9) * 32 + Math.floor((e.clientX - b.left) / 9)) * 32)); };
+const mapOwner = (e) => { const off = mapOff(e); return owners.find((o) => o.off >= off && o.off < off + W) ?? ownerOf(L.toRun(off)); };
+map.addEventListener('mousemove', (e) => { const o = mapOwner(e); $('#mapnote').textContent = `${hex(mapOff(e))} ${o.title}`; drawMap(o); });
+map.addEventListener('mouseleave', () => { mapNote(); drawMap(); });
+map.addEventListener('click', (e) => { location.hash = hex(mapOwner(e).addr); });
+const mapNote = () => { $('#mapnote').textContent = 'Solid is code, chequered data, notched has a bug'; };
+
+// ---------------------------------------------------------------- tooltips
+document.addEventListener('mouseover', (e) => {
+  const a = e.target.closest?.('#main a.r, #info a.r');
+  if (!a) { tip.style.display = 'none'; return; }
+  const h = a.getAttribute('href').slice(1); let html = '', m;
+  if (a.dataset.tip) { const i = a.dataset.tip.indexOf(':'); html = `<b>${esc(a.dataset.tip.slice(0, i))}</b>${esc(a.dataset.tip.slice(i + 1))}`; }
+  else if ((m = a.getAttribute('href').match(/^(.+)\.html#([0-9A-F]{4})$/))) { const x = EXT.names[m[1]]?.[m[2]]; html = `<b>${esc(romShort(m[1]))} ${m[2]}</b> ${esc(x ? x[1] || x[0] : '')}`; }
+  if ((m = h.match(/^struct-(\w+)\.(\w+)$/))) { const f = L.fields[m[1]]?.find((x) => x.name === m[2]); if (f) html = `<b>${m[1]}+${hex(f.off, 2)}h</b> ${esc(f.desc)}`; }
+  else if ((m = h.match(/^port-([0-9A-F]{4})$/))) { const s = portAt(H(m[1])); if (s) html = `<b>Port ${m[1]} ${esc(s.name)}</b> ${esc(s.desc)}`; }
+  else if (/^[0-9A-F]{4}$/.test(h)) {
+    const v = H(h), r = L.at.get(v), s = symbolAt(v);
+    if (r) {
+      const i = L.rows.indexOf(r), t = titleAt(v);
+      html = `<b>${h} ${esc(r.label ?? '')}</b> ${esc(t)}` + (t && r.kind === 'code' ? '' : `<pre>${L.rows.slice(i, i + 5).map((x) => esc(rowText(x).slice(0, 60))).join('\n')}</pre>`);
+    } else if (s) html = `<b>${hex(s.addr)} ${s.name}</b> ${esc(s.desc)}`;
+  }
+  if (!html) return;
+  tip.innerHTML = html; tip.style.display = 'block';
+  const b = a.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  tip.style.left = Math.max(6, Math.min(b.left, innerWidth - t.width - 10)) + 'px';
+  tip.style.top = (b.bottom + t.height + 10 > innerHeight ? b.top - t.height - 6 : b.bottom + 6) + 'px';
+});
+
+// ---------------------------------------------------------------- events
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, a'); if (!t) return;
+  if (t.dataset.tab) { e.preventDefault(); showTab(t.dataset.tab); document.body.classList.add('side'); }
+  else if (t.dataset.info) { const o = ownerOf(H(t.dataset.info)); setInfo(codeInfo(o)); }
+  else if (t.id === 'close') document.body.classList.remove('info');
+  else if (t.id === 'about') { setInfo(aboutInfo()); }
+  else if (t.id === 'menu') document.body.classList.toggle('side');
+  else if (t.id === 'load') { const f = document.createElement('input'); f.type = 'file'; f.accept = '.json'; f.onchange = () => f.files[0] && loadFile(f.files[0]); f.click(); }
+  else if (t.id === 'theme') setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
+  else if (t.id === 'tbytes' || t.id === 'tcomm') toggle(t.id);
+  else if (t.getAttribute('href') === location.hash && t.closest('#side, #main, #info')) route();
+});
+function toggle(id, on = $('#' + id).getAttribute('aria-pressed') !== 'true') {
+  const a = here; $('#' + id).setAttribute('aria-pressed', on);
+  main.classList.toggle(id === 'tbytes' ? 'nobytes' : 'nocomments', !on); store.set(id, on ? '1' : '0');
+}
+function setTheme(t, save) { document.documentElement.dataset.theme = t; $('#theme').textContent = t === 'dark' ? 'Light' : 'Dark'; if (save) store.set('theme', t); drawMap(); }
+q.addEventListener('input', () => search(q.value));
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { const a = $('a.item', list); if (a) location.hash = a.getAttribute('href'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); $('a.item', list)?.focus(); }
+  else if (e.key === 'Escape') { q.value = ''; search(''); main.focus(); }
+});
+list.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const a = $$('a.item', list), i = a.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+  e.preventDefault(); (a[i] ?? (i < 0 ? q : a.at(-1))).focus();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); document.body.classList.add('side'); q.focus(); q.select(); }
+  else if (e.key === 'j') step(1); else if (e.key === 'k') step(-1);
+  else if (e.key === 'b') { const b = [...(meta.bugs ?? [])].sort((x, y) => L.toOff(H(x.at[0])) - L.toOff(H(y.at[0]))); const i = b.findIndex((x) => '#bug-' + x.id === location.hash); if (b.length) location.hash = 'bug-' + b[(i + 1) % b.length].id; }
+  else if (e.key === 'Escape') document.body.classList.remove('info', 'side');
+});
+addEventListener('hashchange', route);
+const say = (t) => { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(() => { m.style.display = 'none'; }, 6000); };
+async function loadFile(f) {
+  try { const m = JSON.parse(await f.text()); if (!m.routines || !m.rom) throw Error('it has no "routines" or "rom" entry'); if (m.rom.sha256 && m.rom.sha256 !== meta.rom.sha256) throw Error(`it describes ${m.rom.title}, not this ROM`); load(m); say(L.warnings.length ? `Loaded ${f.name} with ${plural(L.warnings.length, 'warning')}. First: ${L.warnings[0]}` : `Loaded ${f.name}`); }
+  catch (e) { say(`Could not load ${f.name}: ${e.message}`); }
+}
+let depth = 0;
+addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { depth++; document.body.classList.add('dragging'); } });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => { e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+// ---------------------------------------------------------------- start
+function load(m) {
+  const listing = Z.buildListing(rom, m, EXT.names);
+  meta = m; L = listing; current = null;
+  bugById = Object.fromEntries((meta.bugs ?? []).map((b) => [b.id, b]));
+  owners = [];
+  L.rows.forEach((r, i) => { if (r.routine || r.region?.title) owners.push({ r, i, n: owners.length, addr: r.addr, off: r.off, label: r.label ?? hex(r.addr), title: r.routine?.title ?? r.region.title }); });
+  farByName = Object.fromEntries((meta.romSet ?? []).filter((o) => EXT.names[o.id]).map((o) => [o.short, Object.fromEntries(Object.entries(EXT.names[o.id]).map(([a, [n]]) => [n, [o.id, a]]))]));
+  $('#roms').innerHTML = meta.romSet ? '<span>ROM</span>' + meta.romSet.map((o) => { const on = o.id + '.json' === meta.rom.meta; return `<a href="${on ? '#' : o.id + '.html'}" title="${esc(`${o.short}: ${o.name}`)}"${on ? ' aria-current="page"' : ''}>${esc(o.short.replace('ROM ', ''))}</a>`; }).join('') : '';
+  document.title = meta.rom.title; $('#title').textContent = `${meta.rom.title}${meta.rom.subtitle ? ` (${meta.rom.subtitle})` : ''}`;
+  renderListing(); buildIndex(); buildMap(); mapNote(); showTab('code'); route();
+}
+setTheme(store.get('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+for (const id of ['tbytes', 'tcomm']) if (store.get(id) === '0') toggle(id, false);
+load(JSON.parse($('#meta').textContent));
+</script>
+</body>
+</html>
